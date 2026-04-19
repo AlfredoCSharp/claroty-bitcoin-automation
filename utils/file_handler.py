@@ -1,0 +1,19 @@
+import json
+from pathlib import Path
+from typing import Any
+
+
+class FileHandler:
+    def __init__(self, output_file: str = "btc_prices.json") -> None:
+        self.output_path = Path(output_file)
+
+    def load_records(self) -> list[dict[str, Any]]:
+        if not self.output_path.exists():
+            return []
+
+        with self.output_path.open("r", encoding="utf-8") as file:
+            return json.load(file)
+
+    def save_records(self, records: list[dict[str, Any]]) -> None:
+        with self.output_path.open("w", encoding="utf-8") as file:
+            json.dump(records, file, indent=4)

@@ -1,13 +1,11 @@
-print("main started")
-
 from bl.btc_service import BTCService
 
 
 def main():
-    print("inside main")
     service = BTCService()
-    price = service.fetch_current_price()
-    print(f"Current BTC price: {price} USD")
+    record = service.collect_single_record()
+    service.save_record(record)
+    print(record)
 
 
 if __name__ == "__main__":
