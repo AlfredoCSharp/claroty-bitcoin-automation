@@ -2,6 +2,7 @@ import time
 from datetime import datetime, timedelta
 
 from bl.btc_service import BTCService
+from utils.graph import GraphGenerator
 
 
 def run_collection(duration_minutes: int = 60, interval_seconds: int = 60):
@@ -16,11 +17,11 @@ def run_collection(duration_minutes: int = 60, interval_seconds: int = 60):
 
 
 def main():
-    # TEST MODE (fast run)
     run_collection(duration_minutes=1, interval_seconds=5)
 
-    # REAL MODE (uncomment before submission)
-    # run_collection(duration_minutes=60, interval_seconds=60)
+    graph_generator = GraphGenerator()
+    graph_path = graph_generator.generate_graph()
+    print(f"Graph saved to: {graph_path}")
 
 
 if __name__ == "__main__":
