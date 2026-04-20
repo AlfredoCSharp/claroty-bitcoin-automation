@@ -1,7 +1,8 @@
 import time
 from datetime import datetime, timedelta
 
-from bl.btc_service import BTCService
+from api.bitcoin_client import BTCClient
+from bl.bitcoin_service import BTCService
 from utils.graph import GraphGenerator
 from utils.file_handler import FileHandler
 from utils.email_sender import EmailSender
