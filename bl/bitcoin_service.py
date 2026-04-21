@@ -20,7 +20,7 @@ class BTCService:
     def collect_single_record(self) -> dict:
         price = self.fetch_current_price()
         record = {
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
             "price_usd": price
         }
         self.logger.info(f"Created record: {record}")

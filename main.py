@@ -26,8 +26,9 @@ def main():
     parser.add_argument("--interval", type=int, default=60, help="Interval in seconds")
 
     args = parser.parse_args()
-
+    print("before collection")
     run_collection(args.duration, args.interval)
+    print("after collection")
 
     graph_generator = GraphGenerator()
     graph_path = graph_generator.generate_graph()

@@ -29,8 +29,8 @@ def test_save_and_load_records(temp_dir):
     handler = FileHandler(output_file=str(file_path))
 
     records = [
-        {"timestamp": "2026-04-19 10:00:00", "price_usd": 50000.0},
-        {"timestamp": "2026-04-19 10:01:00", "price_usd": 51000.0},
+        {"timestamp": "2026-04-19T10:00:00+03:00", "price_usd": 50000.0},
+        {"timestamp": "2026-04-19T10:01:00+03:00", "price_usd": 51000.0},
     ]
 
     handler.save_records(records)
@@ -51,9 +51,9 @@ def test_get_max_price_returns_highest_value(temp_dir):
     handler = FileHandler(output_file=str(file_path))
 
     records = [
-        {"timestamp": "2026-04-19 10:00:00", "price_usd": 50000.0},
-        {"timestamp": "2026-04-19 10:01:00", "price_usd": 54000.0},
-        {"timestamp": "2026-04-19 10:02:00", "price_usd": 53000.0},
+        {"timestamp": "2026-04-19T10:00:00+03:00", "price_usd": 50000.0},
+        {"timestamp": "2026-04-19T10:01:00+03:00", "price_usd": 54000.0},
+        {"timestamp": "2026-04-19T10:02:00+03:00", "price_usd": 53000.0},
     ]
 
     handler.save_records(records)

@@ -21,7 +21,7 @@ class GraphGenerator:
             raise ValueError("No records found in JSON file")
 
         timestamps = [
-            datetime.strptime(record["timestamp"], "%Y-%m-%d %H:%M:%S")
+            datetime.fromisoformat(record["timestamp"])
             for record in records
         ]
         prices = [record["price_usd"] for record in records]

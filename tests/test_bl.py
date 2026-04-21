@@ -1,3 +1,4 @@
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 from bl.bitcoin_service import BTCService
@@ -15,6 +16,8 @@ def test_collect_single_record_creates_expected_record(mock_file_handler, mock_b
     assert "timestamp" in record
     assert "price_usd" in record
     assert record["price_usd"] == 60000.5
+    parsed_timestamp = datetime.fromisoformat(record["timestamp"])
+    assert parsed_timestamp.tzinfo is not None
 
 
 @patch("bl.bitcoin_service.BTCClient")
@@ -22,11 +25,11 @@ def test_collect_single_record_creates_expected_record(mock_file_handler, mock_b
 def test_save_record_appends_new_record(mock_file_handler, mock_btc_client):
     mock_file_handler_instance = mock_file_handler.return_value
     mock_file_handler_instance.load_records.return_value = [
-        {"timestamp": "2026-04-19 10:00:00", "price_usd": 50000.0}
+        {"timestamp": "2026-04-19T10:00:00+03:00", "price_usd": 50000.0}
     ]
 
     service = BTCService()
-    new_record = {"timestamp": "2026-04-19 10:01:00", "price_usd": 51000.0}
+    new_record = {"timestamp": "2026-04-19T10:01:00+03:00", "price_usd": 51000.0}
     service.save_record(new_record)
 
     mock_file_handler_instance.save_records.assert_called_once()
