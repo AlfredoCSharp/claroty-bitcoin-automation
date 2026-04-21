@@ -1,15 +1,14 @@
-import argparse
 import time
+import argparse
 from datetime import datetime, timedelta
 
-from api.bitcoin_client import BTCClient
 from bl.bitcoin_service import BTCService
 from utils.graph import GraphGenerator
 from utils.file_handler import FileHandler
 from utils.email_sender import EmailSender
 
 
-def run_collection(duration_minutes: int = 60, interval_seconds: int = 60):
+def run_collection(duration_minutes: int, interval_seconds: int):
     service = BTCService()
     end_time = datetime.now() + timedelta(minutes=duration_minutes)
 
@@ -21,8 +20,14 @@ def run_collection(duration_minutes: int = 60, interval_seconds: int = 60):
 
 
 def main():
-    # TEST MODE
-    run_collection(duration_minutes=1, interval_seconds=5)
+    parser = argparse.ArgumentParser(description="Bitcoin price collector")
+
+    parser.add_argument("--duration", type=int, default=60, help="Duration in minutes")
+    parser.add_argument("--interval", type=int, default=60, help="Interval in seconds")
+
+    args = parser.parse_args()
+
+    run_collection(args.duration, args.interval)
 
     graph_generator = GraphGenerator()
     graph_path = graph_generator.generate_graph()
