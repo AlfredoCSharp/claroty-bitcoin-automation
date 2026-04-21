@@ -6,9 +6,9 @@ from utils.logger import get_logger
 
 
 class BTCService:
-    def __init__(self) -> None:
+    def __init__(self, output_file: str = "btc_prices.json") -> None:
         self.client = BTCClient()
-        self.file_handler = FileHandler()
+        self.file_handler = FileHandler(output_file=output_file)
         self.logger = get_logger(self.__class__.__name__)
 
     def fetch_current_price(self) -> float:

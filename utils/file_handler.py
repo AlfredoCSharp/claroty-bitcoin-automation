@@ -1,6 +1,12 @@
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+
+def build_output_filename(timestamp: datetime | None = None) -> str:
+    current_time = timestamp or datetime.now().astimezone()
+    return f"btc_prices_{current_time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
 
 
 class FileHandler:

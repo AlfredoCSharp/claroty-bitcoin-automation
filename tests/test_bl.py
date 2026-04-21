@@ -22,6 +22,16 @@ def test_collect_single_record_creates_expected_record(mock_file_handler, mock_b
 
 @patch("bl.bitcoin_service.BTCClient")
 @patch("bl.bitcoin_service.FileHandler")
+def test_service_uses_custom_output_file(mock_file_handler, mock_btc_client):
+    BTCService(output_file="btc_prices_2026-04-21_10-30-00.json")
+
+    mock_file_handler.assert_called_once_with(
+        output_file="btc_prices_2026-04-21_10-30-00.json"
+    )
+
+
+@patch("bl.bitcoin_service.BTCClient")
+@patch("bl.bitcoin_service.FileHandler")
 def test_save_record_appends_new_record(mock_file_handler, mock_btc_client):
     mock_file_handler_instance = mock_file_handler.return_value
     mock_file_handler_instance.load_records.return_value = [

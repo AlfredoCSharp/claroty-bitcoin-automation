@@ -1,10 +1,11 @@
 import shutil
 import uuid
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import pytest
 
-from utils.file_handler import FileHandler
+from utils.file_handler import FileHandler, build_output_filename
 
 
 @pytest.fixture
@@ -13,6 +14,14 @@ def temp_dir() -> Path:
     path.mkdir(parents=True, exist_ok=True)
     yield path
     shutil.rmtree(path, ignore_errors=True)
+
+
+def test_build_output_filename_uses_date_and_time():
+    timestamp = datetime(2026, 4, 21, 10, 30, 45, tzinfo=timezone(timedelta(hours=3)))
+
+    filename = build_output_filename(timestamp)
+
+    assert filename == "btc_prices_2026-04-21_10-30-45.json"
 
 
 def test_load_records_returns_empty_list_when_file_does_not_exist(temp_dir):
