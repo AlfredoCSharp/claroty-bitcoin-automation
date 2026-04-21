@@ -2,10 +2,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from api.btc_client import BTCClient
+from api.bitcoin_client import BTCClient
 
 
-@patch("api.btc_client.requests.get")
+@patch("api.bitcoin_client.requests.get")
 def test_get_current_price_returns_float(mock_get):
     mock_response = Mock()
     mock_response.json.return_value = {
@@ -21,7 +21,7 @@ def test_get_current_price_returns_float(mock_get):
     assert price == 50000.12
 
 
-@patch("api.btc_client.requests.get")
+@patch("api.bitcoin_client.requests.get")
 def test_get_current_price_calls_correct_url(mock_get):
     mock_response = Mock()
     mock_response.json.return_value = {
@@ -36,7 +36,7 @@ def test_get_current_price_calls_correct_url(mock_get):
     mock_get.assert_called_once_with(client.BASE_URL, timeout=10)
 
 
-@patch("api.btc_client.requests.get")
+@patch("api.bitcoin_client.requests.get")
 def test_get_current_price_raises_on_http_error(mock_get):
     mock_response = Mock()
     mock_response.raise_for_status.side_effect = Exception("HTTP error")
