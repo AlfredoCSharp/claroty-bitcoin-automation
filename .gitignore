@@ -6,3 +6,4 @@ btc_prices.json
 btc_graph.png
 .pytest_cache/
 .pytest_tmp/
+*.json
