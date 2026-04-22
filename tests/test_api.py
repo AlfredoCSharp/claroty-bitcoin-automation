@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from unittest.mock import Mock, patch
 
 import pytest
@@ -30,8 +31,9 @@ def test_get_spot_price_payload_returns_raw_json(mock_get: Mock, report_payloads
 
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_raises_on_http_error(mock_get: Mock) -> None:
+def test_get_spot_price_payload_raises_on_http_error(mock_get: Mock, caplog: pytest.LogCaptureFixture) -> None:
     mock_get.side_effect = requests.RequestException("connection failed")
+    caplog.set_level(logging.INFO, logger="btc_app.BTCClient")
 
     client = BTCClient(max_retries=2, retry_delay_seconds=0)
 
@@ -39,42 +41,57 @@ def test_get_spot_price_payload_raises_on_http_error(mock_get: Mock) -> None:
         client.get_spot_price_payload()
 
     assert mock_get.call_count == 2
+    assert "BTC API attempt 1 failed: Failed to call BTC API: connection failed" in caplog.text
+    assert "Retrying BTC API request in 0 seconds" in caplog.text
 
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_raises_on_invalid_json(mock_get: Mock) -> None:
+def test_get_spot_price_payload_raises_on_invalid_json(mock_get: Mock, caplog: pytest.LogCaptureFixture) -> None:
     mock_response = Mock()
     mock_response.raise_for_status.return_value = None
     mock_response.json.side_effect = ValueError("not json")
     mock_get.return_value = mock_response
+    caplog.set_level(logging.INFO, logger="btc_app.BTCClient")
 
     client = BTCClient(max_retries=2, retry_delay_seconds=0)
 
     with pytest.raises(BTCClientError, match="invalid JSON"):
         client.get_spot_price_payload()
 
+    assert "BTC API returned invalid JSON" in caplog.text
+
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_raises_on_unexpected_payload_type(mock_get: Mock) -> None:
+def test_get_spot_price_payload_raises_on_unexpected_payload_type(
+    mock_get: Mock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     mock_response = Mock()
     mock_response.raise_for_status.return_value = None
     mock_response.json.return_value = ["unexpected"]
     mock_get.return_value = mock_response
+    caplog.set_level(logging.INFO, logger="btc_app.BTCClient")
 
     client = BTCClient(max_retries=2, retry_delay_seconds=0)
 
     with pytest.raises(BTCClientError, match="unexpected payload type"):
         client.get_spot_price_payload()
 
+    assert "BTC API returned an unexpected payload type" in caplog.text
+
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_retries_and_then_succeeds(mock_get: Mock) -> None:
+def test_get_spot_price_payload_retries_and_then_succeeds(
+    mock_get: Mock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     first_response = requests.RequestException("temporary error")
     second_response = Mock()
     second_response.raise_for_status.return_value = None
     second_response.json.return_value = {"data": {"amount": "50000.12"}}
     mock_get.side_effect = [first_response, second_response]
     sleep = Mock()
+    caplog.set_level(logging.INFO, logger="btc_app.BTCClient")
 
     client = BTCClient(max_retries=2, retry_delay_seconds=3, sleep_func=sleep)
 
@@ -83,3 +100,5 @@ def test_get_spot_price_payload_retries_and_then_succeeds(mock_get: Mock) -> Non
     assert payload == {"data": {"amount": "50000.12"}}
     assert mock_get.call_count == 2
     sleep.assert_called_once_with(3)
+    assert "Retrying BTC API request in 3 seconds" in caplog.text
+    assert "Received BTC API response successfully" in caplog.text

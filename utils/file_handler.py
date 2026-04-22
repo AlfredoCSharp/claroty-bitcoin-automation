@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Iterable
 
 from models.btc_price_record import BTCPriceRecord, BTCPriceRecordValidationError
+from utils.logger import get_logger
 
 
 class FileHandlerError(RuntimeError):
@@ -27,6 +28,7 @@ class FileHandler:
             raise ValueError("output_file must not be empty")
 
         self.output_path = Path(output_file)
+        self.logger = get_logger(self.__class__.__name__)
 
     def load_records(self) -> list[BTCPriceRecord]:
         """Load all BTC records from disk, returning an empty list when no file exists."""
@@ -38,16 +40,20 @@ class FileHandler:
             with self.output_path.open("r", encoding="utf-8") as file:
                 raw_data = json.load(file)
         except json.JSONDecodeError as exc:
+            self.logger.error("Output file contains invalid JSON: %s", self.output_path)
             raise FileHandlerError(f"Output file contains invalid JSON: {self.output_path}") from exc
         except OSError as exc:
+            self.logger.error("Unable to read output file: %s", self.output_path)
             raise FileHandlerError(f"Unable to read output file: {self.output_path}") from exc
 
         if not isinstance(raw_data, list):
+            self.logger.error("Output JSON must contain a list of BTC records: %s", self.output_path)
             raise FileHandlerError("Output JSON must contain a list of BTC records")
 
         try:
             return [BTCPriceRecord.from_dict(item) for item in raw_data]
         except BTCPriceRecordValidationError as exc:
+            self.logger.error("Output JSON contains invalid BTC record data: %s", exc)
             raise FileHandlerError(f"Output JSON contains invalid BTC record data: {exc}") from exc
 
     def save_records(self, records: Iterable[BTCPriceRecord]) -> None:
@@ -60,6 +66,7 @@ class FileHandler:
             with self.output_path.open("w", encoding="utf-8") as file:
                 json.dump(serialized_records, file, indent=4)
         except OSError as exc:
+            self.logger.error("Unable to write output file: %s", self.output_path)
             raise FileHandlerError(f"Unable to write output file: {self.output_path}") from exc
 
     def get_max_price(self) -> float:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -57,24 +58,36 @@ def test_get_max_price_returns_highest_value(temp_dir) -> None:
     assert handler.get_max_price() == 54000.0
 
 
-def test_load_records_raises_on_corrupted_json(temp_dir) -> None:
+def test_load_records_raises_on_corrupted_json(
+    temp_dir,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     file_path = temp_dir / "corrupted.json"
     file_path.write_text("{not-json", encoding="utf-8")
+    caplog.set_level(logging.ERROR, logger="btc_app.FileHandler")
 
     handler = FileHandler(output_file=file_path)
 
     with pytest.raises(FileHandlerError, match="invalid JSON"):
         handler.load_records()
 
+    assert f"Output file contains invalid JSON: {file_path}" in caplog.text
 
-def test_load_records_raises_on_invalid_record_shape(temp_dir) -> None:
+
+def test_load_records_raises_on_invalid_record_shape(
+    temp_dir,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     file_path = temp_dir / "invalid.json"
     file_path.write_text(json.dumps([{"timestamp": "bad", "price_usd": 50000.0}]), encoding="utf-8")
+    caplog.set_level(logging.ERROR, logger="btc_app.FileHandler")
 
     handler = FileHandler(output_file=file_path)
 
     with pytest.raises(FileHandlerError, match="invalid BTC record data"):
         handler.load_records()
+
+    assert "Output JSON contains invalid BTC record data" in caplog.text
 
 
 def test_save_records_rejects_non_domain_objects(temp_dir) -> None:

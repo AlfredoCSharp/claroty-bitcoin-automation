@@ -12,7 +12,7 @@ from models.btc_price_record import BTCPriceRecord
 from utils.email_sender import EmailSender
 from utils.file_handler import FileHandler, build_output_filename
 from utils.graph_generator import GraphGenerator
-from utils.logger import get_logger
+from utils.logger import configure_logging, get_logger
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -59,6 +59,7 @@ def run_collection(
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the Bitcoin collection workflow from the command line."""
 
+    configure_logging()
     parser = build_argument_parser()
     args = parser.parse_args(argv)
     logger = get_logger("main")
