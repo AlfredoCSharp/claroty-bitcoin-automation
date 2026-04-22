@@ -7,6 +7,7 @@ import re
 import shutil
 import uuid
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -90,10 +91,23 @@ def _infer_expected_result(item: pytest.Item) -> str:
 def _infer_actual_result(item: pytest.Item, report: pytest.TestReport) -> str:
     response_json = getattr(item, "response_json", None)
     if report.failed:
-        return "The scenario failed. Review the traceback, application logs, and attached artifacts for the exact cause."
+        return "FAIL: The scenario failed. Review the traceback and expanded application logs for the exact cause."
     if response_json is not None:
-        return f"The scenario passed and produced attached response data: {_format_json(response_json)}"
-    return "The scenario passed and all assertions completed successfully."
+        return "PASS: The scenario passed and produced attached response data."
+    return "PASS: The scenario passed and all assertions completed successfully."
+
+
+def _append_report_section(report: pytest.TestReport, title: str, content: str) -> None:
+    report.sections.append((title, content))
+
+
+def _results_table_html(label: str, value: str) -> str:
+    escaped_label = escape(label)
+    escaped_value = escape(value)
+    return (
+        f"<div><strong>{escaped_label}:</strong></div>"
+        f"<pre style='white-space: pre-wrap; margin: 0.35rem 0 0;'>{escaped_value}</pre>"
+    )
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -228,6 +242,31 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(pytest.mark.skip(reason="stress tests require --run-stress"))
 
 
+def pytest_html_results_table_header(cells: list[Any]) -> None:
+    cells[:] = [
+        cells[0],
+        "<th>Test Name</th>",
+        "<th>Action</th>",
+        "<th>Expected Result</th>",
+        "<th>Actual Result</th>",
+        cells[-1],
+    ]
+
+
+def pytest_html_results_table_row(report: pytest.TestReport, cells: list[Any]) -> None:
+    action = getattr(report, "report_actions", "")
+    expected_result = getattr(report, "expected_result", "")
+    actual_result = getattr(report, "actual_result", "")
+    cells[:] = [
+        cells[0],
+        f"<td>{report.nodeid}</td>",
+        f"<td>{action}</td>",
+        f"<td>{expected_result}</td>",
+        f"<td>{actual_result}</td>",
+        cells[-1],
+    ]
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
     outcome = yield
@@ -244,29 +283,31 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
         report_actions = getattr(item, "report_actions", _infer_actions(item))
         expected_result = getattr(item, "expected_result", _infer_expected_result(item))
         actual_result = getattr(item, "actual_result", _infer_actual_result(item, report))
+        report.report_actions = str(report_actions)
+        report.expected_result = str(expected_result)
+        report.actual_result = str(actual_result)
         caplog_fixture = item.funcargs.get("caplog")
         captured_logs = caplog_fixture.text.strip() if caplog_fixture else ""
 
-        extras.append(pytest_html.extras.text(str(report_actions), name="Actions"))
-        extras.append(pytest_html.extras.text(str(expected_result), name="Expected Result"))
-        extras.append(pytest_html.extras.text(str(actual_result), name="Actual Result"))
-
         log_output = captured_logs or "No application logs were emitted during this test."
-        extras.append(pytest_html.extras.text(log_output, name="Application Logs"))
-        log_timestamp = request_timestamp or datetime.now().astimezone()
-        log_artifact_path = _write_log_artifact(item, log_output, log_timestamp)
-        log_link_name = f"Application Log {log_timestamp.strftime('%Y-%m-%d %H:%M:%S')}"
-        extras.append(pytest_html.extras.url(log_artifact_path.resolve().as_uri(), name=log_link_name))
+        extras.append(pytest_html.extras.html(_results_table_html("Actions", str(report_actions))))
+        extras.append(pytest_html.extras.html(_results_table_html("Expected Result", str(expected_result))))
+        extras.append(pytest_html.extras.html(_results_table_html("Actual Result", str(actual_result))))
+
+        _append_report_section(report, "Actions", str(report_actions))
+        _append_report_section(report, "Expected Result", str(expected_result))
+        _append_report_section(report, "Actual Result", str(actual_result))
+        _append_report_section(report, "Application Logs", log_output)
 
         if request_json is not None:
-            extras.append(pytest_html.extras.text(_format_json(request_json), name="Request JSON"))
+            _append_report_section(report, "Request JSON", _format_json(request_json))
         if response_json is not None:
-            extras.append(pytest_html.extras.text(_format_json(response_json), name="Response JSON"))
+            _append_report_section(report, "Response JSON", _format_json(response_json))
             if isinstance(request_timestamp, datetime):
                 artifact_path = _write_response_artifact(item, response_json, request_timestamp)
                 link_name = f"API Response {request_timestamp.strftime('%Y-%m-%d %H:%M:%S')}"
                 extras.append(pytest_html.extras.url(artifact_path.resolve().as_uri(), name=link_name))
         if report_note:
-            extras.append(pytest_html.extras.text(report_note, name="Notes"))
+            _append_report_section(report, "Notes", str(report_note))
 
     report.extras = extras
