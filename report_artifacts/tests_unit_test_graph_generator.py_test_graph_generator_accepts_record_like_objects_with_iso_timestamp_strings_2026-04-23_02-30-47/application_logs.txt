@@ -1,0 +1,10 @@
+INFO     btc_app.GraphGenerator:graph_generator.py:48 Starting graph generation from tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:48 Starting graph generation from tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:135 Saving BTC graph to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:135 Saving BTC graph to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:174 Saving graph metadata to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:174 Saving graph metadata to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:179 Wrote graph metadata to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:179 Wrote graph metadata to tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:146 Generated BTC graph with 2 points at tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:146 Generated BTC graph with 2 points at tests\_tmp\448da79d-c480-4814-831d-f95d930ed56e\bitcoin_graph.png

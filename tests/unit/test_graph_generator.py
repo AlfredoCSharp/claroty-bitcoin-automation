@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 
 import pytest
@@ -127,6 +128,74 @@ def test_graph_generator_allows_duplicate_timestamps_in_the_dataset(temp_dir) ->
 
     assert result == str(graph_path)
     assert generator.metadata_output_path.exists()
+
+
+@pytest.mark.testcase(
+    title="Graph generator averages prices within one-second buckets and preserves missing seconds",
+    action="Generate a graph from records that share a scheduled second and leave a later second empty.",
+    expected_result="The graph metadata should report one-second bucket aggregation, preserve the missing second in the time range, and use averaged bucket prices.",
+)
+def test_graph_generator_buckets_by_scheduled_second_and_preserves_missing_seconds(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(
+            scheduled_at=datetime(2026, 4, 19, 10, 0, 0, 100000, tzinfo=timezone.utc),
+            collected_at=datetime(2026, 4, 19, 10, 0, 0, 500000, tzinfo=timezone.utc),
+            price_usd=50000.0,
+        ),
+        BTCPriceRecord(
+            scheduled_at=datetime(2026, 4, 19, 10, 0, 0, 900000, tzinfo=timezone.utc),
+            collected_at=datetime(2026, 4, 19, 10, 0, 1, tzinfo=timezone.utc),
+            price_usd=50020.0,
+        ),
+        BTCPriceRecord(
+            scheduled_at=datetime(2026, 4, 19, 10, 0, 2, tzinfo=timezone.utc),
+            collected_at=datetime(2026, 4, 19, 10, 0, 2, 300000, tzinfo=timezone.utc),
+            price_usd=50100.0,
+        ),
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+    )
+
+    generator.generate_graph()
+
+    metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
+    assert metadata["sample_count"] == 3
+    assert metadata["bucket_count"] == 2
+    assert metadata["missing_bucket_count"] == 1
+    assert metadata["min_price_record"]["scheduled_at"] == "2026-04-19T10:00:00+00:00"
+    assert metadata["min_price_record"]["collected_at"] == "2026-04-19T10:00:01+00:00"
+    assert metadata["min_price_record"]["price_usd"] == 50010.0
+    assert metadata["min_price_record"]["sample_count"] == 2
+
+
+@pytest.mark.testcase(
+    title="Graph generator reports the configured rolling-average smoothing window",
+    action="Generate a graph with an explicit rolling-average window enabled.",
+    expected_result="The metadata should record the configured smoothing window without affecting graph generation.",
+)
+def test_graph_generator_supports_optional_rolling_average_smoothing(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, 0, tzinfo=timezone.utc), price_usd=50000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, 1, tzinfo=timezone.utc), price_usd=50010.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, 2, tzinfo=timezone.utc), price_usd=50020.0),
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+        rolling_average_window=2,
+    )
+
+    result = generator.generate_graph()
+
+    metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
+    assert result == str(graph_path)
+    assert metadata["rolling_average_window"] == 2
 
 
 @pytest.mark.testcase(

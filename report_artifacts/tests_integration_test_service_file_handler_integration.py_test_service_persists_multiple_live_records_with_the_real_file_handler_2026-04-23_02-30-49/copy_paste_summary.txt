@@ -1,0 +1,6 @@
+Test: tests/integration/test_service_file_handler_integration.py::test_service_persists_multiple_live_records_with_the_real_file_handler
+Test Type: integration
+Outcome: failed
+Actions: Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.
+Expected Result: The persisted JSON should load back as two BTCPriceRecord objects with positive prices.
+Actual Result: FAIL: Service persists multiple live records through the real file handler did not meet the expected result. Review the traceback and expanded application logs for the exact cause.

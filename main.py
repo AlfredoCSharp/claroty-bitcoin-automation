@@ -42,7 +42,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default="minutes",
         help="Time unit for --duration.",
     )
-    parser.add_argument("--interval", type=float, default=60, help="Collection interval value.")
+    parser.add_argument("--interval", type=float, default=1, help="Collection interval value.")
     parser.add_argument(
         "--interval-unit",
         choices=("seconds", "minutes", "hours", "days"),
@@ -79,7 +79,10 @@ def run_collection(
         raise ValueError("interval_seconds must be zero or greater")
 
     current_time = now_provider or (lambda: datetime.now().astimezone())
-    end_time = current_time() + timedelta(seconds=effective_duration_seconds)
+    start_time = current_time()
+    end_time = start_time + timedelta(seconds=effective_duration_seconds)
+    step_seconds = interval_seconds if interval_seconds > 0 else effective_duration_seconds
+    scheduled_time = start_time
     collected_records: list[BTCPriceRecord] = []
     logger.info(
         "Starting collection loop for %.2f seconds with interval %.2f seconds",
@@ -87,12 +90,13 @@ def run_collection(
         interval_seconds,
     )
 
-    while current_time() < end_time:
-        record = service.collect_single_record()
+    while scheduled_time < end_time:
+        record = service.collect_single_record(scheduled_at=scheduled_time)
         service.save_record(record)
         collected_records.append(record)
         logger.info("Collected BTC record: %s", record.to_dict())
-        if interval_seconds > 0 and current_time() < end_time:
+        scheduled_time += timedelta(seconds=step_seconds)
+        if interval_seconds > 0 and scheduled_time < end_time:
             logger.info("Waiting %s seconds before the next collection cycle", interval_seconds)
             sleep_func(interval_seconds)
 

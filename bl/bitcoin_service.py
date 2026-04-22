@@ -35,14 +35,25 @@ class BTCService:
 
         return self.collect_single_record().price_usd
 
-    def collect_single_record(self) -> BTCPriceRecord:
+    def collect_single_record(
+        self,
+        *,
+        scheduled_at: datetime | None = None,
+        collected_at: datetime | None = None,
+    ) -> BTCPriceRecord:
         """Fetch, validate, and build a single BTC domain record."""
 
         self.logger.info("Collecting a single BTC price record")
 
         try:
             payload = self.client.get_spot_price_payload()
-            record = BTCPriceRecord.from_api_payload(payload, timestamp=self.now_provider())
+            effective_scheduled_at = scheduled_at or self.now_provider()
+            effective_collected_at = collected_at or self.now_provider()
+            record = BTCPriceRecord.from_api_payload(
+                payload,
+                timestamp=effective_scheduled_at,
+                collected_at=effective_collected_at,
+            )
         except (BTCClientError, BTCPriceRecordValidationError) as exc:
             raise BTCServiceError(f"Failed to collect BTC record: {exc}") from exc
 

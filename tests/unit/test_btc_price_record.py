@@ -37,6 +37,8 @@ def test_domain_record_serializes_to_dict_with_iso_timestamp() -> None:
 
     assert record.to_dict() == {
         "timestamp": "2026-04-22T10:00:00+00:00",
+        "scheduled_at": "2026-04-22T10:00:00+00:00",
+        "collected_at": "2026-04-22T10:00:00+00:00",
         "price_usd": 50000.12,
     }
 
@@ -52,7 +54,29 @@ def test_domain_record_restores_from_dict_with_iso_timestamp_string() -> None:
     )
 
     assert record.timestamp == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    assert record.scheduled_at == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    assert record.collected_at == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
     assert record.price_usd == 50000.12
+
+
+@pytest.mark.testcase(
+    title="Domain model stores both scheduled and collected timestamps",
+    action="Instantiate a BTCPriceRecord with different scheduled_at and collected_at values.",
+    expected_result="The record should preserve both timestamps while keeping timestamp as a backward-compatible alias to scheduled_at.",
+)
+def test_domain_record_preserves_scheduled_and_collected_timestamps() -> None:
+    scheduled_at = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    collected_at = datetime(2026, 4, 22, 10, 0, 1, tzinfo=timezone.utc)
+
+    record = BTCPriceRecord(
+        scheduled_at=scheduled_at,
+        collected_at=collected_at,
+        price_usd=50000.12,
+    )
+
+    assert record.timestamp == scheduled_at
+    assert record.scheduled_at == scheduled_at
+    assert record.collected_at == collected_at
 
 
 @pytest.mark.testcase(

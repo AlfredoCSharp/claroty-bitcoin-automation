@@ -19,14 +19,6 @@ from utils.file_handler import FileHandler
     expected_result="The loop should collect two records, save each one, sleep between cycles, and log the waiting message.",
 )
 def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
-    now_values = iter([
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 0, 30, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 0, 30, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
-    ])
     record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -42,12 +34,16 @@ def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
         interval_seconds=30,
         logger=logger,
         sleep_func=sleep,
-        now_provider=lambda: next(now_values),
+        now_provider=lambda: datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
     )
 
     assert collected == [record, record]
     assert service.collect_single_record.call_count == 2
     assert service.save_record.call_count == 2
+    first_call = service.collect_single_record.call_args_list[0]
+    second_call = service.collect_single_record.call_args_list[1]
+    assert first_call.kwargs["scheduled_at"] == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    assert second_call.kwargs["scheduled_at"] == datetime(2026, 4, 22, 10, 0, 30, tzinfo=timezone.utc)
     sleep.assert_called_with(30)
     logger.info.assert_any_call("Waiting %s seconds before the next collection cycle", 30)
 
@@ -59,11 +55,6 @@ def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
     expected_result="The loop should collect one record and complete without calling the sleep function.",
 )
 def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
-    now_values = iter([
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
-    ])
     record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -79,7 +70,7 @@ def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
         interval_seconds=0,
         logger=logger,
         sleep_func=sleep,
-        now_provider=lambda: next(now_values),
+        now_provider=lambda: datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
     )
 
     assert collected == [record]
@@ -94,11 +85,6 @@ def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
     expected_result="The loop should return one timezone-aware record with a positive price and should not sleep between iterations.",
 )
 def test_collection_loop_collects_one_live_api_record_without_sleeping(temp_dir, live_btc_payload) -> None:
-    now_values = iter([
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
-    ])
     service = BTCService(
         client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=FileHandler(output_file=temp_dir / "run_collection_live.json"),
@@ -113,12 +99,13 @@ def test_collection_loop_collects_one_live_api_record_without_sleeping(temp_dir,
         interval_seconds=0,
         logger=logger,
         sleep_func=sleep,
-        now_provider=lambda: next(now_values),
+        now_provider=lambda: datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
     )
 
     assert len(collected) == 1
     assert collected[0].price_usd > 0
     assert collected[0].timestamp.tzinfo is not None
+    assert collected[0].scheduled_at == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
     sleep.assert_not_called()
 
 

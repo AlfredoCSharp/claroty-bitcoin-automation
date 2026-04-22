@@ -1,6 +1,0 @@
-Test: tests/integration/test_service_file_handler_integration.py::test_service_persists_multiple_live_records_with_the_real_file_handler
-Test Type: integration
-Outcome: passed
-Actions: Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.
-Expected Result: The persisted JSON should load back as two BTCPriceRecord objects with positive prices.
-Actual Result: PASS: Verified expected result. The persisted JSON should load back as two BTCPriceRecord objects with positive prices.

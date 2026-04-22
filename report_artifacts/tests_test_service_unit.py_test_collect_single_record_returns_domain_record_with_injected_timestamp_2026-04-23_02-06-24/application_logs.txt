@@ -1,4 +1,0 @@
-INFO     btc_app.BTCService:bitcoin_service.py:41 Collecting a single BTC price record
-INFO     btc_app.BTCService:bitcoin_service.py:41 Collecting a single BTC price record
-INFO     btc_app.BTCService:bitcoin_service.py:49 Created BTC record: {'timestamp': '2026-04-22T10:00:00+00:00', 'price_usd': 50000.12}
-INFO     btc_app.BTCService:bitcoin_service.py:49 Created BTC record: {'timestamp': '2026-04-22T10:00:00+00:00', 'price_usd': 50000.12}

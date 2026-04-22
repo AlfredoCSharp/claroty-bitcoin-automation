@@ -1,0 +1,6 @@
+Test: tests/unit/test_graph_generator.py::test_graph_generator_supports_optional_rolling_average_smoothing
+Test Type: unit
+Outcome: passed
+Actions: Generate a graph with an explicit rolling-average window enabled.
+Expected Result: The metadata should record the configured smoothing window without affecting graph generation.
+Actual Result: PASS: Verified expected result. The metadata should record the configured smoothing window without affecting graph generation.

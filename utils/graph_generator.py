@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from collections import deque
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from math import isnan
 from pathlib import Path
 from typing import Any
 
 import matplotlib
-import matplotlib.dates as mdates
 from matplotlib.ticker import FuncFormatter
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -24,12 +26,21 @@ class GraphGenerator:
         input_file: str | Path = "btc_prices.json",
         output_file: str | Path = "btc_graph.png",
         file_handler: FileHandler | None = None,
+        rolling_average_window: int | None = None,
     ) -> None:
         self.input_path = Path(input_file)
         self.output_path = Path(output_file)
         self.file_handler = file_handler or FileHandler(output_file=self.input_path)
         self.logger = get_logger(self.__class__.__name__)
         self.metadata_output_path = self.output_path.with_suffix(".meta.json")
+        self.rolling_average_window = rolling_average_window
+
+    @dataclass(frozen=True, slots=True)
+    class BucketedPricePoint:
+        scheduled_at: datetime
+        average_price_usd: float
+        sample_count: int
+        latest_collected_at: datetime
 
     def generate_graph(self) -> str:
         """Create a sorted, formatted line chart and return the image path."""
@@ -47,32 +58,44 @@ class GraphGenerator:
             self.logger.error("No records found in JSON file: %s", self.input_path)
             raise ValueError("No records found in JSON file")
 
-        sorted_records = sorted(normalized_records, key=lambda record: record.timestamp)
-        timestamps = [record.timestamp for record in sorted_records]
-        prices = [record.price_usd for record in sorted_records]
-        latest_record = sorted_records[-1]
-        min_record = min(sorted_records, key=lambda record: record.price_usd)
-        max_record = max(sorted_records, key=lambda record: record.price_usd)
+        bucketed_points = self._bucket_records_by_second(normalized_records)
+        axis_timestamps = self._build_axis_timestamps(bucketed_points)
+        plot_positions, plot_prices = self._build_plot_series(bucketed_points, axis_timestamps)
+        latest_point = bucketed_points[-1]
+        min_point = min(bucketed_points, key=lambda point: point.average_price_usd)
+        max_point = max(bucketed_points, key=lambda point: point.average_price_usd)
+        smoothed_prices = self._build_smoothed_series(plot_prices)
 
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
 
         figure, axis = plt.subplots(figsize=(12, 6), constrained_layout=True)
         axis.plot(
-            timestamps,
-            prices,
+            plot_positions,
+            plot_prices,
             marker="o",
             markersize=5,
             linewidth=2,
             color="#1f77b4",
+            label="1-second average",
         )
+        if smoothed_prices is not None:
+            axis.plot(
+                plot_positions,
+                smoothed_prices,
+                linewidth=2.2,
+                color="#ff7f0e",
+                alpha=0.9,
+                label=f"Rolling average ({self.rolling_average_window}s)",
+            )
         axis.set_title("Bitcoin Price Index (USD)", fontsize=15, fontweight="bold")
         axis.text(
             0.5,
             1.02,
             (
-                f"Samples: {len(sorted_records)} | "
-                f"Range: {sorted_records[0].timestamp.isoformat(timespec='seconds')} -> "
-                f"{latest_record.timestamp.isoformat(timespec='seconds')}"
+                f"Samples: {len(normalized_records)} | "
+                f"1s Buckets: {len(bucketed_points)} | "
+                f"Range: {bucketed_points[0].scheduled_at.isoformat(timespec='seconds')} -> "
+                f"{latest_point.scheduled_at.isoformat(timespec='seconds')}"
             ),
             transform=axis.transAxes,
             ha="center",
@@ -80,29 +103,49 @@ class GraphGenerator:
             fontsize=9,
             color="#444444",
         )
-        axis.set_xlabel("Timestamp")
+        axis.set_xlabel("Scheduled Sample Time")
         axis.set_ylabel("BTC Price in USD")
         axis.grid(True, linestyle="--", linewidth=0.5, alpha=0.7)
-        axis.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d\n%H:%M"))
-        axis.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=8))
         axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"${value:,.0f}"))
-        figure.autofmt_xdate(rotation=0, ha="center")
-        self._annotate_point(axis, min_record.timestamp, min_record.price_usd, "Min", "#d62728")
-        self._annotate_point(axis, max_record.timestamp, max_record.price_usd, "Max", "#2ca02c")
-        self._annotate_point(axis, latest_record.timestamp, latest_record.price_usd, "Latest", "#1f77b4")
+        self._configure_normalized_time_axis(axis, axis_timestamps)
+        self._annotate_point(
+            axis,
+            self._position_for_timestamp(min_point.scheduled_at, axis_timestamps),
+            min_point.average_price_usd,
+            "Min",
+            "#d62728",
+        )
+        self._annotate_point(
+            axis,
+            self._position_for_timestamp(max_point.scheduled_at, axis_timestamps),
+            max_point.average_price_usd,
+            "Max",
+            "#2ca02c",
+        )
+        self._annotate_point(
+            axis,
+            self._position_for_timestamp(latest_point.scheduled_at, axis_timestamps),
+            latest_point.average_price_usd,
+            "Latest",
+            "#1f77b4",
+        )
+        if smoothed_prices is not None:
+            axis.legend(loc="best")
 
         self.logger.info("Saving BTC graph to %s", self.output_path)
         figure.savefig(self.output_path, dpi=150, bbox_inches="tight")
         plt.close(figure)
         self._write_graph_metadata(
-            sample_count=len(sorted_records),
-            min_record=min_record,
-            max_record=max_record,
-            latest_record=latest_record,
+            sample_count=len(normalized_records),
+            bucket_count=len(bucketed_points),
+            missing_bucket_count=len(axis_timestamps) - len(bucketed_points),
+            min_point=min_point,
+            max_point=max_point,
+            latest_point=latest_point,
         )
         self.logger.info(
             "Generated BTC graph with %s points at %s",
-            len(sorted_records),
+            len(bucketed_points),
             self.output_path,
         )
 
@@ -112,16 +155,21 @@ class GraphGenerator:
         self,
         *,
         sample_count: int,
-        min_record: BTCPriceRecord,
-        max_record: BTCPriceRecord,
-        latest_record: BTCPriceRecord,
+        bucket_count: int,
+        missing_bucket_count: int,
+        min_point: BucketedPricePoint,
+        max_point: BucketedPricePoint,
+        latest_point: BucketedPricePoint,
     ) -> None:
         metadata = {
             "output_file": str(self.output_path),
             "sample_count": sample_count,
-            "min_price_record": min_record.to_dict(),
-            "max_price_record": max_record.to_dict(),
-            "latest_price_record": latest_record.to_dict(),
+            "bucket_count": bucket_count,
+            "missing_bucket_count": missing_bucket_count,
+            "rolling_average_window": self.rolling_average_window,
+            "min_price_record": self._bucket_point_to_metadata(min_point),
+            "max_price_record": self._bucket_point_to_metadata(max_point),
+            "latest_price_record": self._bucket_point_to_metadata(latest_point),
         }
         self.logger.info("Saving graph metadata to %s", self.metadata_output_path)
         self.metadata_output_path.write_text(
@@ -131,17 +179,119 @@ class GraphGenerator:
         self.logger.info("Wrote graph metadata to %s", self.metadata_output_path)
 
     @staticmethod
-    def _annotate_point(axis: Any, timestamp: datetime, price: float, label: str, color: str) -> None:
-        axis.scatter([timestamp], [price], color=color, s=35, zorder=3)
+    def _annotate_point(axis: Any, x_position: int, price: float, label: str, color: str) -> None:
+        axis.scatter([x_position], [price], color=color, s=35, zorder=3)
         axis.annotate(
             f"{label}: ${price:,.2f}",
-            xy=(timestamp, price),
+            xy=(x_position, price),
             xytext=(10, 10),
             textcoords="offset points",
             fontsize=8,
             color=color,
             bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": color, "alpha": 0.85},
         )
+
+    def _bucket_records_by_second(self, records: list[BTCPriceRecord]) -> list[BucketedPricePoint]:
+        bucket_map: dict[datetime, list[BTCPriceRecord]] = {}
+
+        for record in sorted(records, key=lambda item: item.scheduled_at):
+            bucket_time = record.scheduled_at.replace(microsecond=0)
+            bucket_map.setdefault(bucket_time, []).append(record)
+
+        bucketed_points: list[GraphGenerator.BucketedPricePoint] = []
+        for bucket_time in sorted(bucket_map):
+            bucket_records = bucket_map[bucket_time]
+            average_price = sum(record.price_usd for record in bucket_records) / len(bucket_records)
+            latest_collected_at = max(bucket_records, key=lambda record: record.collected_at).collected_at
+            bucketed_points.append(
+                self.BucketedPricePoint(
+                    scheduled_at=bucket_time,
+                    average_price_usd=average_price,
+                    sample_count=len(bucket_records),
+                    latest_collected_at=latest_collected_at,
+                )
+            )
+
+        return bucketed_points
+
+    def _build_axis_timestamps(self, bucketed_points: list[BucketedPricePoint]) -> list[datetime]:
+        first_bucket = bucketed_points[0].scheduled_at
+        last_bucket = bucketed_points[-1].scheduled_at
+        timestamps: list[datetime] = []
+        current_bucket = first_bucket
+        while current_bucket <= last_bucket:
+            timestamps.append(current_bucket)
+            current_bucket += timedelta(seconds=1)
+        return timestamps
+
+    def _build_plot_series(
+        self,
+        bucketed_points: list[BucketedPricePoint],
+        axis_timestamps: list[datetime],
+    ) -> tuple[list[int], list[float]]:
+        positions_by_timestamp = {
+            timestamp: index
+            for index, timestamp in enumerate(axis_timestamps)
+        }
+        positions = [positions_by_timestamp[point.scheduled_at] for point in bucketed_points]
+        prices = [point.average_price_usd for point in bucketed_points]
+        return positions, prices
+
+    def _build_smoothed_series(self, prices: list[float]) -> list[float] | None:
+        if self.rolling_average_window is None:
+            return None
+        if self.rolling_average_window <= 1:
+            return list(prices)
+
+        smoothed_values: list[float] = []
+        window: deque[float] = deque()
+        window_sum = 0.0
+
+        for price in prices:
+            window.append(price)
+            window_sum += price
+            if len(window) > self.rolling_average_window:
+                window_sum -= window.popleft()
+            smoothed_values.append(window_sum / len(window))
+
+        return smoothed_values
+
+    @staticmethod
+    def _bucket_point_to_metadata(point: BucketedPricePoint) -> dict[str, Any]:
+        return {
+            "scheduled_at": point.scheduled_at.isoformat(timespec="seconds"),
+            "collected_at": point.latest_collected_at.isoformat(timespec="seconds"),
+            "timestamp": point.scheduled_at.isoformat(timespec="seconds"),
+            "price_usd": point.average_price_usd,
+            "sample_count": point.sample_count,
+        }
+
+    def _configure_normalized_time_axis(self, axis: Any, axis_timestamps: list[datetime]) -> None:
+        if not axis_timestamps:
+            return
+
+        total_slots = len(axis_timestamps)
+        axis.set_xlim(-0.5, total_slots - 0.5)
+
+        max_ticks = min(8, total_slots)
+        if max_ticks <= 1:
+            tick_positions = [0]
+        else:
+            step = max(1, (total_slots - 1) // (max_ticks - 1))
+            tick_positions = list(range(0, total_slots, step))
+            if tick_positions[-1] != total_slots - 1:
+                tick_positions.append(total_slots - 1)
+
+        tick_labels = [
+            axis_timestamps[position].strftime("%Y-%m-%d\n%H:%M:%S")
+            for position in tick_positions
+        ]
+        axis.set_xticks(tick_positions)
+        axis.set_xticklabels(tick_labels, rotation=0, ha="center")
+
+    @staticmethod
+    def _position_for_timestamp(timestamp: datetime, axis_timestamps: list[datetime]) -> int:
+        return axis_timestamps.index(timestamp)
 
     def _normalize_records(self, records: list[Any]) -> list[BTCPriceRecord]:
         normalized_records: list[BTCPriceRecord] = []
@@ -158,7 +308,9 @@ class GraphGenerator:
         if isinstance(record, dict):
             raise ValueError("GraphGenerator expects BTCPriceRecord objects, not raw dictionaries")
 
-        timestamp_value = getattr(record, "timestamp", None)
+        scheduled_at_value = getattr(record, "scheduled_at", None)
+        timestamp_value = scheduled_at_value if scheduled_at_value is not None else getattr(record, "timestamp", None)
+        collected_at_value = getattr(record, "collected_at", None)
         price_value = getattr(record, "price_usd", None)
 
         if timestamp_value is None:
@@ -172,7 +324,17 @@ class GraphGenerator:
             except ValueError as exc:
                 raise ValueError("Record contains an invalid ISO timestamp") from exc
 
+        if isinstance(collected_at_value, str):
+            try:
+                collected_at_value = datetime.fromisoformat(collected_at_value)
+            except ValueError as exc:
+                raise ValueError("Record contains an invalid collected_at timestamp") from exc
+
         try:
-            return BTCPriceRecord(timestamp=timestamp_value, price_usd=price_value)
+            return BTCPriceRecord(
+                scheduled_at=timestamp_value,
+                collected_at=collected_at_value or timestamp_value,
+                price_usd=price_value,
+            )
         except Exception as exc:
             raise ValueError(f"Invalid record for graph generation: {exc}") from exc
