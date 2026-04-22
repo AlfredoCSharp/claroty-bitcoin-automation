@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Protocol
+import time
+from typing import Any, Callable, Protocol
 
 import requests
 
@@ -29,35 +30,64 @@ class BTCClient:
         *,
         base_url: str | None = None,
         timeout_seconds: int = 10,
+        max_retries: int = 3,
+        retry_delay_seconds: int = 2,
         session: HTTPSession | None = None,
+        sleep_func: Callable[[int], None] = time.sleep,
         logger: logging.Logger | None = None,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be greater than zero")
+        if max_retries <= 0:
+            raise ValueError("max_retries must be greater than zero")
+        if retry_delay_seconds < 0:
+            raise ValueError("retry_delay_seconds must be zero or greater")
 
         self.base_url = base_url or self.BASE_URL
         self.timeout_seconds = timeout_seconds
+        self.max_retries = max_retries
+        self.retry_delay_seconds = retry_delay_seconds
         self.session = session or requests
+        self.sleep_func = sleep_func
         self.logger = logger or get_logger(self.__class__.__name__)
 
     def get_spot_price_payload(self) -> dict[str, Any]:
         """Fetch the raw JSON payload from Coinbase."""
 
-        self.logger.info("Requesting BTC spot price payload from %s", self.base_url)
+        last_error: BTCClientError | None = None
 
-        try:
-            response = self.session.get(self.base_url, timeout=self.timeout_seconds)
-            response.raise_for_status()
-        except requests.RequestException as exc:
-            raise BTCClientError(f"Failed to call BTC API: {exc}") from exc
+        for attempt in range(1, self.max_retries + 1):
+            self.logger.info(
+                "Requesting BTC spot price payload from %s (attempt %s/%s)",
+                self.base_url,
+                attempt,
+                self.max_retries,
+            )
 
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise BTCClientError("BTC API returned invalid JSON") from exc
+            try:
+                response = self.session.get(self.base_url, timeout=self.timeout_seconds)
+                response.raise_for_status()
+                payload = response.json()
+            except requests.RequestException as exc:
+                last_error = BTCClientError(f"Failed to call BTC API: {exc}")
+            except ValueError as exc:
+                last_error = BTCClientError("BTC API returned invalid JSON")
+            else:
+                if not isinstance(payload, dict):
+                    last_error = BTCClientError("BTC API returned an unexpected payload type")
+                else:
+                    self.logger.info("Received BTC API response successfully")
+                    return payload
 
-        if not isinstance(payload, dict):
-            raise BTCClientError("BTC API returned an unexpected payload type")
+            self.logger.error("BTC API attempt %s failed: %s", attempt, last_error)
 
-        self.logger.info("Received BTC API response successfully")
-        return payload
+            if attempt < self.max_retries:
+                self.logger.warning(
+                    "Retrying BTC API request in %s seconds",
+                    self.retry_delay_seconds,
+                )
+                if self.retry_delay_seconds > 0:
+                    self.sleep_func(self.retry_delay_seconds)
+
+        assert last_error is not None
+        raise last_error

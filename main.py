@@ -49,7 +49,9 @@ def run_collection(
         service.save_record(record)
         collected_records.append(record)
         logger.info("Collected BTC record: %s", record.to_dict())
-        sleep_func(interval_seconds)
+        if interval_seconds > 0 and current_time() < end_time:
+            logger.info("Waiting %s seconds before the next collection cycle", interval_seconds)
+            sleep_func(interval_seconds)
 
     return collected_records
 
