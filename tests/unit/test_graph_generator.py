@@ -26,7 +26,12 @@ class DummyFileHandler:
         return list(self._records)
 
 
-def test_generate_graph_raises_when_input_file_missing(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator fails when the source JSON file is missing",
+    action="Run GraphGenerator.generate_graph() with an input path that does not exist.",
+    expected_result="The graph generator should raise FileNotFoundError before attempting to render a chart.",
+)
+def test_graph_generator_raises_when_input_file_is_missing(temp_dir) -> None:
     json_path = temp_dir / "missing_file.json"
     graph_path = temp_dir / "bitcoin_graph.png"
 
@@ -36,7 +41,12 @@ def test_generate_graph_raises_when_input_file_missing(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_raises_when_no_records_exist(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects empty datasets",
+    action="Create an empty BTC JSON file and then generate a graph from it.",
+    expected_result="The graph generator should raise ValueError indicating that no records were found.",
+)
+def test_graph_generator_raises_when_no_records_exist_in_the_input_file(temp_dir) -> None:
     json_path = temp_dir / "bitcoin_prices.json"
     graph_path = temp_dir / "bitcoin_graph.png"
     FileHandler(output_file=json_path).save_records([])
@@ -47,7 +57,12 @@ def test_generate_graph_raises_when_no_records_exist(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_creates_output_file_from_sorted_domain_records(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator creates an output file from unsorted domain records",
+    action="Provide unsorted BTCPriceRecord objects through the file handler and generate the graph artifact.",
+    expected_result="The graph generator should sort the data, create the PNG file, create metadata, and return the output path.",
+)
+def test_graph_generator_creates_output_file_from_unsorted_domain_records(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     unsorted_records = [
         BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 2, tzinfo=timezone.utc), price_usd=52000.0),
@@ -68,7 +83,12 @@ def test_generate_graph_creates_output_file_from_sorted_domain_records(temp_dir)
     assert result == str(graph_path)
 
 
-def test_generate_graph_accepts_iso_timestamp_strings_from_record_like_objects(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator accepts record-like objects with ISO timestamp strings",
+    action="Provide record-like objects whose timestamps are ISO strings and generate the graph.",
+    expected_result="The graph generator should parse the timestamps successfully and produce the graph output file.",
+)
+def test_graph_generator_accepts_record_like_objects_with_iso_timestamp_strings(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [
         DummyRecord(timestamp="2026-04-19T10:00:00+00:00", price_usd=50000.0),
@@ -86,7 +106,12 @@ def test_generate_graph_accepts_iso_timestamp_strings_from_record_like_objects(t
     assert result == str(graph_path)
 
 
-def test_generate_graph_allows_duplicate_timestamps(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator allows duplicate timestamps in the dataset",
+    action="Generate a graph from records that share the same timestamp but have different prices.",
+    expected_result="The graph generator should still create the graph and metadata without raising an error.",
+)
+def test_graph_generator_allows_duplicate_timestamps_in_the_dataset(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [
         BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0),
@@ -104,7 +129,12 @@ def test_generate_graph_allows_duplicate_timestamps(temp_dir) -> None:
     assert generator.metadata_output_path.exists()
 
 
-def test_generate_graph_raises_when_record_is_missing_timestamp(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects records that are missing timestamps",
+    action="Generate a graph from a record-like object whose timestamp is None.",
+    expected_result="The graph generator should raise ValueError indicating that the timestamp is missing.",
+)
+def test_graph_generator_raises_when_a_record_is_missing_timestamp(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [DummyRecord(timestamp=None, price_usd=50000.0)]
     generator = GraphGenerator(
@@ -117,7 +147,12 @@ def test_generate_graph_raises_when_record_is_missing_timestamp(temp_dir) -> Non
         generator.generate_graph()
 
 
-def test_generate_graph_raises_when_record_is_missing_price(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects records that are missing prices",
+    action="Generate a graph from a record-like object whose price_usd is None.",
+    expected_result="The graph generator should raise ValueError indicating that price_usd is missing.",
+)
+def test_graph_generator_raises_when_a_record_is_missing_price(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [DummyRecord(timestamp="2026-04-19T10:00:00+00:00", price_usd=None)]
     generator = GraphGenerator(
@@ -130,7 +165,12 @@ def test_generate_graph_raises_when_record_is_missing_price(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_rejects_raw_dictionaries(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects raw dictionaries instead of domain-style records",
+    action="Provide plain dictionaries to the graph generator instead of BTCPriceRecord or record-like objects.",
+    expected_result="The graph generator should raise ValueError explaining that BTCPriceRecord-style objects are required.",
+)
+def test_graph_generator_rejects_raw_dictionaries_as_input_records(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [{"timestamp": "2026-04-19T10:00:00+00:00", "price_usd": 50000.0}]
     generator = GraphGenerator(
@@ -143,7 +183,12 @@ def test_generate_graph_rejects_raw_dictionaries(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_raises_on_invalid_iso_timestamp(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects invalid ISO timestamp strings",
+    action="Provide a record-like object whose timestamp is not a valid ISO 8601 string.",
+    expected_result="The graph generator should raise ValueError indicating that the timestamp is invalid.",
+)
+def test_graph_generator_raises_on_invalid_iso_timestamp_strings(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [DummyRecord(timestamp="not-a-timestamp", price_usd=50000.0)]
     generator = GraphGenerator(
@@ -156,7 +201,12 @@ def test_generate_graph_raises_on_invalid_iso_timestamp(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_raises_on_non_finite_price(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator rejects non-finite price values",
+    action="Provide a record-like object whose price is infinite and attempt to render the graph.",
+    expected_result="The graph generator should raise ValueError because graph input prices must be finite numeric values.",
+)
+def test_graph_generator_raises_on_non_finite_price_values(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
     records = [DummyRecord(timestamp="2026-04-19T10:00:00+00:00", price_usd=float("inf"))]
     generator = GraphGenerator(
@@ -169,7 +219,12 @@ def test_generate_graph_raises_on_non_finite_price(temp_dir) -> None:
         generator.generate_graph()
 
 
-def test_generate_graph_propagates_invalid_file_data(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Graph generator propagates invalid persisted file data errors",
+    action="Write invalid BTC record data to disk and call GraphGenerator.generate_graph() using the real FileHandler path.",
+    expected_result="The graph generator should surface FileHandlerError instead of hiding the invalid file-data failure.",
+)
+def test_graph_generator_propagates_invalid_persisted_file_data_errors(temp_dir) -> None:
     json_path = temp_dir / "bitcoin_prices.json"
     graph_path = temp_dir / "bitcoin_graph.png"
     json_path.write_text('[{"timestamp": "bad", "price_usd": 1}]', encoding="utf-8")

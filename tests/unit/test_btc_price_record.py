@@ -7,7 +7,12 @@ import pytest
 from models.btc_price_record import BTCPriceRecord, BTCPriceRecordValidationError
 
 
-def test_from_api_payload_builds_valid_domain_record() -> None:
+@pytest.mark.testcase(
+    title="Domain model builds a validated record from API payload data",
+    action="Create a BTCPriceRecord from a Coinbase-style payload containing a valid amount and a fixed timestamp.",
+    expected_result="The resulting domain object should preserve the timestamp and convert the amount into a float price in USD.",
+)
+def test_domain_record_builds_from_api_payload_with_valid_amount() -> None:
     timestamp = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
 
     record = BTCPriceRecord.from_api_payload(
@@ -19,7 +24,12 @@ def test_from_api_payload_builds_valid_domain_record() -> None:
     assert record.price_usd == 50000.12
 
 
-def test_to_dict_serializes_iso_timestamp() -> None:
+@pytest.mark.testcase(
+    title="Domain model serializes records to JSON-friendly dictionaries",
+    action="Convert a BTCPriceRecord instance into a plain dictionary using to_dict().",
+    expected_result="The serialized payload should contain an ISO 8601 timestamp string and the original numeric price.",
+)
+def test_domain_record_serializes_to_dict_with_iso_timestamp() -> None:
     record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.12,
@@ -31,7 +41,12 @@ def test_to_dict_serializes_iso_timestamp() -> None:
     }
 
 
-def test_from_dict_parses_iso_timestamp_string() -> None:
+@pytest.mark.testcase(
+    title="Domain model restores records from persisted dictionary data",
+    action="Create a BTCPriceRecord from a dictionary that contains an ISO timestamp string and a stored price.",
+    expected_result="The restored record should parse the timestamp correctly and keep the stored price value.",
+)
+def test_domain_record_restores_from_dict_with_iso_timestamp_string() -> None:
     record = BTCPriceRecord.from_dict(
         {"timestamp": "2026-04-22T10:00:00+00:00", "price_usd": 50000.12}
     )
@@ -40,12 +55,22 @@ def test_from_dict_parses_iso_timestamp_string() -> None:
     assert record.price_usd == 50000.12
 
 
-def test_record_rejects_missing_timezone() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects timestamps without timezone information",
+    action="Instantiate a BTCPriceRecord with a naive datetime that has no timezone attached.",
+    expected_result="The model should raise BTCPriceRecordValidationError indicating timezone-aware timestamps are required.",
+)
+def test_domain_record_rejects_naive_timestamps_without_timezone() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="timezone"):
         BTCPriceRecord(timestamp=datetime(2026, 4, 22, 10, 0, 0), price_usd=50000.0)
 
 
-def test_record_rejects_non_positive_price() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects non-positive BTC prices",
+    action="Instantiate a BTCPriceRecord with a zero price value.",
+    expected_result="The model should raise BTCPriceRecordValidationError because prices must be positive and finite.",
+)
+def test_domain_record_rejects_zero_or_non_positive_price_values() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="positive finite"):
         BTCPriceRecord(
             timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -53,7 +78,12 @@ def test_record_rejects_non_positive_price() -> None:
         )
 
 
-def test_from_api_payload_rejects_missing_amount() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects API payloads that omit the BTC amount",
+    action="Call BTCPriceRecord.from_api_payload() with a payload whose data object does not include an amount field.",
+    expected_result="The model should raise BTCPriceRecordValidationError describing the missing BTC price amount.",
+)
+def test_domain_record_rejects_api_payloads_missing_amount_field() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="missing the BTC price amount"):
         BTCPriceRecord.from_api_payload(
             {"data": {}},
@@ -61,7 +91,12 @@ def test_from_api_payload_rejects_missing_amount() -> None:
         )
 
 
-def test_from_api_payload_rejects_missing_data_object() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects API payloads without a valid data object",
+    action="Call BTCPriceRecord.from_api_payload() with a payload that does not contain the expected data object.",
+    expected_result="The model should raise BTCPriceRecordValidationError indicating that a valid data object is missing.",
+)
+def test_domain_record_rejects_api_payloads_missing_data_object() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="missing a valid 'data' object"):
         BTCPriceRecord.from_api_payload(
             {},
@@ -69,7 +104,12 @@ def test_from_api_payload_rejects_missing_data_object() -> None:
         )
 
 
-def test_from_api_payload_rejects_non_numeric_amount() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects non-numeric amount values from the API",
+    action="Call BTCPriceRecord.from_api_payload() with an amount value that cannot be converted to a float.",
+    expected_result="The model should raise BTCPriceRecordValidationError describing the invalid BTC price amount.",
+)
+def test_domain_record_rejects_non_numeric_amount_values_from_api_payload() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="invalid BTC price amount"):
         BTCPriceRecord.from_api_payload(
             {"data": {"amount": "abc"}},
@@ -77,12 +117,22 @@ def test_from_api_payload_rejects_non_numeric_amount() -> None:
         )
 
 
-def test_from_dict_rejects_invalid_timestamp() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects persisted records with invalid timestamps",
+    action="Call BTCPriceRecord.from_dict() with a malformed timestamp string.",
+    expected_result="The model should raise BTCPriceRecordValidationError indicating the timestamp is invalid.",
+)
+def test_domain_record_rejects_invalid_timestamp_strings_from_dict_data() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="invalid timestamp"):
         BTCPriceRecord.from_dict({"timestamp": "bad", "price_usd": 50000.0})
 
 
-def test_record_rejects_non_finite_price() -> None:
+@pytest.mark.testcase(
+    title="Domain model rejects non-finite price values",
+    action="Instantiate a BTCPriceRecord with a non-finite floating-point value such as NaN.",
+    expected_result="The model should raise BTCPriceRecordValidationError because prices must be positive and finite.",
+)
+def test_domain_record_rejects_non_finite_price_values() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="positive finite"):
         BTCPriceRecord(
             timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),

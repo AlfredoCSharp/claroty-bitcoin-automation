@@ -11,7 +11,12 @@ from api.bitcoin_client import BTCClient, BTCClientError
 
 
 @pytest.mark.live_api
-def test_get_spot_price_payload_returns_live_raw_json(live_btc_payload, report_payloads) -> None:
+@pytest.mark.testcase(
+    title="API client returns the live Coinbase BTC spot payload",
+    action="Call the Coinbase spot-price endpoint through BTCClient and capture the raw JSON response returned by the API layer.",
+    expected_result="The client should return the Coinbase payload unchanged, including a USD currency code and a positive BTC amount.",
+)
+def test_api_client_returns_live_coinbase_payload_with_positive_usd_amount(live_btc_payload, report_payloads) -> None:
     client = BTCClient(max_retries=2, retry_delay_seconds=1)
     payload = live_btc_payload
     request_timestamp = datetime.now().astimezone()
@@ -30,7 +35,12 @@ def test_get_spot_price_payload_returns_live_raw_json(live_btc_payload, report_p
 
 @pytest.mark.mock_data
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_retries_and_logs_http_error(
+@pytest.mark.testcase(
+    title="API client retries transport failures and logs the retry path",
+    action="Simulate repeated request transport failures and run BTCClient with two retry attempts enabled.",
+    expected_result="The client should raise BTCClientError after the final retry, log the connection failure, and log the retry delay message.",
+)
+def test_api_client_retries_transport_failures_and_logs_retry_details(
     mock_get: Mock,
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
@@ -56,7 +66,12 @@ def test_get_spot_price_payload_retries_and_logs_http_error(
 
 @pytest.mark.mock_data
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_raises_on_invalid_json(
+@pytest.mark.testcase(
+    title="API client rejects invalid JSON returned by the endpoint",
+    action="Mock a successful HTTP response whose JSON parser raises a ValueError and execute BTCClient.get_spot_price_payload().",
+    expected_result="The client should wrap the parsing failure in BTCClientError and log that the API returned invalid JSON.",
+)
+def test_api_client_raises_error_when_response_body_is_not_valid_json(
     mock_get: Mock,
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
@@ -77,7 +92,12 @@ def test_get_spot_price_payload_raises_on_invalid_json(
 
 @pytest.mark.mock_data
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_raises_on_unexpected_payload_type(
+@pytest.mark.testcase(
+    title="API client rejects unexpected payload shapes from Coinbase",
+    action="Mock a successful HTTP response that returns a list instead of the expected dictionary payload.",
+    expected_result="The client should raise BTCClientError and log that the payload type is unexpected.",
+)
+def test_api_client_raises_error_when_coinbase_payload_type_is_unexpected(
     mock_get: Mock,
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
@@ -98,7 +118,12 @@ def test_get_spot_price_payload_raises_on_unexpected_payload_type(
 
 @pytest.mark.mock_data
 @patch("api.bitcoin_client.requests.get")
-def test_get_spot_price_payload_retries_then_succeeds(
+@pytest.mark.testcase(
+    title="API client retries once and succeeds on the next attempt",
+    action="Mock one transient request failure followed by a valid response and run the client with a three-second retry delay.",
+    expected_result="The client should sleep once, retry the request, return the successful payload, and log both the retry and success messages.",
+)
+def test_api_client_retries_once_then_returns_the_successful_payload(
     mock_get: Mock,
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
@@ -129,7 +154,12 @@ def test_get_spot_price_payload_retries_then_succeeds(
 
 
 @pytest.mark.mock_data
-def test_get_spot_price_payload_retries_on_rate_limit(
+@pytest.mark.testcase(
+    title="API client retries rate-limited responses and preserves the final trace",
+    action="Simulate an HTTP 429 rate-limit error followed by a successful API response using an injected session object.",
+    expected_result="The client should retry once, sleep for the configured delay, return the recovered payload, and store a successful last request trace.",
+)
+def test_api_client_retries_rate_limited_requests_and_returns_recovered_payload(
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
 ) -> None:
@@ -161,7 +191,12 @@ def test_get_spot_price_payload_retries_on_rate_limit(
 
 
 @pytest.mark.mock_data
-def test_get_spot_price_payload_does_not_retry_on_not_found(
+@pytest.mark.testcase(
+    title="API client does not retry non-retryable 404 errors",
+    action="Simulate a 404 HTTP error from the session layer and run the API client with multiple retries configured.",
+    expected_result="The client should fail immediately with BTCClientError, avoid sleeping, and log that the error is non-retryable.",
+)
+def test_api_client_does_not_retry_not_found_errors(
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
 ) -> None:
@@ -190,7 +225,12 @@ def test_get_spot_price_payload_does_not_retry_on_not_found(
 
 
 @pytest.mark.mock_data
-def test_get_spot_price_payload_retries_on_server_error_then_fails() -> None:
+@pytest.mark.testcase(
+    title="API client exhausts retries on repeated server errors",
+    action="Simulate repeated HTTP 503 server errors so every retry attempt fails.",
+    expected_result="The client should sleep once, raise BTCClientError after the final attempt, and retain the last failed request trace with status code 503.",
+)
+def test_api_client_exhausts_retries_when_server_errors_persist() -> None:
     service_unavailable_response = Mock(status_code=503)
     service_unavailable_error = requests.HTTPError("service unavailable")
     service_unavailable_error.response = service_unavailable_response

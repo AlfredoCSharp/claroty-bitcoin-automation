@@ -47,7 +47,12 @@ class FakeSMTP:
 
 
 @pytest.mark.live_api
-def test_main_success_flow_uses_real_local_files_and_graphs(
+@pytest.mark.testcase(
+    title="Main workflow completes the happy path and delivers the report email",
+    action="Run main.main() for a one-minute collection window using the live API, real local files, a real graph generator, and a fake SMTP transport.",
+    expected_result="The workflow should exit successfully, create the JSON file, create the graph file, write the run summary, and send at least one email message.",
+)
+def test_main_workflow_completes_happy_path_with_real_files_graph_and_email(
     temp_dir,
     live_btc_payload,
     monkeypatch: pytest.MonkeyPatch,
@@ -98,7 +103,12 @@ def test_main_success_flow_uses_real_local_files_and_graphs(
 
 
 @pytest.mark.mock_data
-def test_main_failure_flow_propagates_collection_error(
+@pytest.mark.testcase(
+    title="Main workflow writes a run summary when collection fails",
+    action="Run main.main() while the API request layer raises a network exception during collection.",
+    expected_result="The workflow should raise BTCServiceError and still write the run summary artifact for troubleshooting.",
+)
+def test_main_workflow_writes_run_summary_when_collection_fails(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -125,7 +135,12 @@ def test_main_failure_flow_propagates_collection_error(
 
 
 @pytest.mark.mock_data
-def test_main_failure_flow_writes_run_summary_when_graph_generation_fails(
+@pytest.mark.testcase(
+    title="Main workflow writes a run summary when graph generation fails",
+    action="Run main.main() with successful collection data but replace the graph generator with a failing implementation.",
+    expected_result="The workflow should raise the graph-generation error and still persist the run summary artifact.",
+)
+def test_main_workflow_writes_run_summary_when_graph_generation_fails(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

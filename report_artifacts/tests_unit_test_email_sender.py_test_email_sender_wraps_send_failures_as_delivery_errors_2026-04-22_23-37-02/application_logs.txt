@@ -1,0 +1,4 @@
+INFO     btc_app.EmailSender:email_sender.py:77 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\6902ad46-28ea-4618-81eb-0df8a486555b\graph.png
+INFO     btc_app.EmailSender:email_sender.py:77 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\6902ad46-28ea-4618-81eb-0df8a486555b\graph.png
+ERROR    btc_app.EmailSender:email_sender.py:109 Failed to send BTC report email: smtp down
+ERROR    btc_app.EmailSender:email_sender.py:109 Failed to send BTC report email: smtp down

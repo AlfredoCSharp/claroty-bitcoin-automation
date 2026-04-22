@@ -1,0 +1,6 @@
+Test: tests/unit/test_api_client.py::test_api_client_does_not_retry_not_found_errors
+Test Type: unit
+Outcome: passed
+Actions: Simulate a 404 HTTP error from the session layer and run the API client with multiple retries configured.
+Expected Result: The client should fail immediately with BTCClientError, avoid sleeping, and log that the error is non-retryable.
+Actual Result: PASS: Verified expected result. The client should fail immediately with BTCClientError, avoid sleeping, and log that the error is non-retryable.

@@ -1,0 +1,6 @@
+Test: tests/unit/test_email_sender.py::test_email_sender_wraps_login_failures_as_delivery_errors
+Test Type: unit
+Outcome: passed
+Actions: Force the SMTP mock to fail during login while sending a valid report email.
+Expected Result: The sender should raise EmailDeliveryError so authentication failures are surfaced consistently.
+Actual Result: PASS: Verified expected result. The sender should raise EmailDeliveryError so authentication failures are surfaced consistently.

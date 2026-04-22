@@ -2,12 +2,19 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
+
 from models.btc_price_record import BTCPriceRecord
 from utils.file_handler import FileHandler
 from utils.graph_generator import GraphGenerator
 
 
-def test_file_handler_and_graph_generator_work_together_with_real_files(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="File storage and graph generation work together with real files",
+    action="Persist unsorted BTC domain records to a real JSON file and then generate a graph from that same file using the real graph generator.",
+    expected_result="The integration should create a non-empty graph PNG, create graph metadata, and return the configured output path.",
+)
+def test_file_handler_and_graph_generator_integrate_correctly_with_real_files(temp_dir) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)

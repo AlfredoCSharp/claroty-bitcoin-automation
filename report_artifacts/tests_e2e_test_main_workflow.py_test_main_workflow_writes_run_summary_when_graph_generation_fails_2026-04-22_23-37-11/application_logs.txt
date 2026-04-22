@@ -1,0 +1,2 @@
+INFO     btc_app.main:main.py:77 Starting BTC collection run
+ERROR    btc_app.main:main.py:138 Run summary saved to tests\_tmp\2a27dd3a-609e-4add-a4ba-0a7987f75d79\btc_prices_graph_failure_run_summary.json

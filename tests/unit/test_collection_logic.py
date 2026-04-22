@@ -13,7 +13,12 @@ from utils.file_handler import FileHandler
 
 
 @pytest.mark.mock_data
-def test_run_collection_collects_and_saves_records() -> None:
+@pytest.mark.testcase(
+    title="Collection loop saves each sampled record during a timed run",
+    action="Run the main collection loop for one minute with a thirty-second interval using mocked time, service, logger, and sleep dependencies.",
+    expected_result="The loop should collect two records, save each one, sleep between cycles, and log the waiting message.",
+)
+def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
     now_values = iter([
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -48,7 +53,12 @@ def test_run_collection_collects_and_saves_records() -> None:
 
 
 @pytest.mark.mock_data
-def test_run_collection_does_not_sleep_when_interval_is_zero() -> None:
+@pytest.mark.testcase(
+    title="Collection loop skips sleeping when the interval is zero",
+    action="Run the collection loop with an interval of zero seconds using mocked service and timing helpers.",
+    expected_result="The loop should collect one record and complete without calling the sleep function.",
+)
+def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
     now_values = iter([
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -77,7 +87,12 @@ def test_run_collection_does_not_sleep_when_interval_is_zero() -> None:
 
 
 @pytest.mark.live_api
-def test_run_collection_collects_live_api_record(temp_dir, live_btc_payload) -> None:
+@pytest.mark.testcase(
+    title="Collection loop stores a live API record without sleeping",
+    action="Run the collection loop once against the live API with zero interval and a real FileHandler output path.",
+    expected_result="The loop should return one timezone-aware record with a positive price and should not sleep between iterations.",
+)
+def test_collection_loop_collects_one_live_api_record_without_sleeping(temp_dir, live_btc_payload) -> None:
     now_values = iter([
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -106,6 +121,11 @@ def test_run_collection_collects_live_api_record(temp_dir, live_btc_payload) -> 
     sleep.assert_not_called()
 
 
-def test_run_collection_rejects_invalid_duration() -> None:
+@pytest.mark.testcase(
+    title="Collection loop rejects invalid duration input",
+    action="Call main.run_collection() with a duration of zero minutes.",
+    expected_result="The function should raise ValueError indicating that duration_minutes must be positive.",
+)
+def test_collection_loop_rejects_non_positive_duration_minutes() -> None:
     with pytest.raises(ValueError, match="duration_minutes"):
         main.run_collection(service=Mock(), duration_minutes=0, interval_seconds=1, logger=Mock())

@@ -12,7 +12,12 @@ from utils.graph_generator import GraphGenerator
 
 
 @pytest.mark.live_api
-def test_local_pipeline_stress_generates_artifacts(
+@pytest.mark.testcase(
+    title="Stress run repeatedly collects live data and still generates artifacts",
+    action="Collect live BTC records repeatedly under the configured iteration or duration limits, persist them locally, and generate a graph at the end of the run.",
+    expected_result="The stress scenario should complete at least one iteration, create the JSON and graph artifacts, return the graph path, and preserve a positive maximum price.",
+)
+def test_stress_run_collects_live_records_and_generates_output_artifacts(
     temp_dir,
     live_btc_payload,
     test_iterations: int,

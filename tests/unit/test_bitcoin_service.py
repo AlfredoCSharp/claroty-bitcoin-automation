@@ -13,7 +13,12 @@ from models.btc_price_record import BTCPriceRecord
 
 
 @pytest.mark.live_api
-def test_collect_single_record_returns_domain_object(live_btc_payload, report_payloads) -> None:
+@pytest.mark.testcase(
+    title="Service converts a live Coinbase payload into a BTC domain record",
+    action="Run BTCService.collect_single_record() with the real API client and a fixed clock so the returned record can be validated deterministically.",
+    expected_result="The service should return a BTCPriceRecord with the fixed timestamp and a positive price aligned with the live Coinbase amount.",
+)
+def test_service_collect_single_record_builds_domain_object_from_live_payload(live_btc_payload, report_payloads) -> None:
     fixed_now = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
     file_handler = Mock()
 
@@ -36,7 +41,12 @@ def test_collect_single_record_returns_domain_object(live_btc_payload, report_pa
 
 
 @pytest.mark.live_api
-def test_fetch_current_price_returns_float(live_btc_payload) -> None:
+@pytest.mark.testcase(
+    title="Service fetches the current BTC price as a float",
+    action="Run BTCService.fetch_current_price() against the live API client.",
+    expected_result="The service should return a positive float representing the current BTC spot price in USD.",
+)
+def test_service_fetch_current_price_returns_positive_float_from_live_api(live_btc_payload) -> None:
     service = BTCService(
         client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=Mock(),
@@ -46,7 +56,12 @@ def test_fetch_current_price_returns_float(live_btc_payload) -> None:
     assert service.fetch_current_price() > 0
 
 
-def test_save_record_appends_new_domain_record() -> None:
+@pytest.mark.testcase(
+    title="Service appends a newly collected record to existing stored data",
+    action="Load one existing BTCPriceRecord from the file handler mock and save a second valid BTCPriceRecord through BTCService.save_record().",
+    expected_result="The service should persist both records in order and call save_records() exactly once.",
+)
+def test_service_save_record_appends_a_new_domain_record_to_existing_history() -> None:
     existing_record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 19, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -66,7 +81,12 @@ def test_save_record_appends_new_domain_record() -> None:
     assert saved_records == [existing_record, new_record]
 
 
-def test_save_record_rejects_non_domain_object() -> None:
+@pytest.mark.testcase(
+    title="Service rejects non-domain objects during persistence",
+    action="Pass a plain dictionary into BTCService.save_record() instead of a BTCPriceRecord instance.",
+    expected_result="The service should raise a TypeError that clearly states a BTCPriceRecord is required.",
+)
+def test_service_save_record_rejects_non_domain_objects() -> None:
     service = BTCService(client=Mock(), file_handler=Mock())
 
     with pytest.raises(TypeError, match="BTCPriceRecord"):
@@ -74,7 +94,12 @@ def test_save_record_rejects_non_domain_object() -> None:
 
 
 @pytest.mark.mock_data
-def test_collect_single_record_wraps_client_errors_and_logs(
+@pytest.mark.testcase(
+    title="Service wraps client failures while collecting a record",
+    action="Force BTCClient.get_spot_price_payload() to raise BTCClientError and call BTCService.collect_single_record().",
+    expected_result="The service should log the collection attempt and raise BTCServiceError with the wrapped failure context.",
+)
+def test_service_collect_single_record_wraps_client_errors_and_logs_context(
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
 ) -> None:

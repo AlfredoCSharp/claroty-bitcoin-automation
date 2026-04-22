@@ -18,6 +18,30 @@ from utils.logger import APP_LOGGER_NAME
 
 
 REPORT_ARTIFACTS_DIR = Path("report_artifacts")
+TYPE_ORDER = {
+    "unit": 0,
+    "integration": 1,
+    "e2e": 2,
+    "stress": 3,
+    "mock_data": 4,
+    "unclassified": 5,
+}
+_CURRENT_TERMINAL_SECTION: str | None = None
+
+
+def test_case(
+    *,
+    title: str,
+    action: str,
+    expected_result: str,
+    actual_result: str | None = None,
+):
+    return pytest.mark.testcase(
+        title=title,
+        action=action,
+        expected_result=expected_result,
+        actual_result=actual_result,
+    )
 
 
 def _get_test_run_dir() -> Path | None:
@@ -37,6 +61,32 @@ def _format_json(value: Any) -> str:
         return json.dumps(value, indent=4, sort_keys=True, default=str)
     except TypeError:
         return str(value)
+
+
+def _humanize_test_name(nodeid: str) -> str:
+    test_name = nodeid.split("::")[-1]
+    if test_name.startswith("test_"):
+        test_name = test_name[5:]
+    test_name = test_name.replace("_", " ").strip()
+    if not test_name:
+        return nodeid
+    return test_name[:1].upper() + test_name[1:]
+
+
+def _get_testcase_metadata(item: pytest.Item) -> dict[str, str]:
+    marker = item.get_closest_marker("testcase")
+    if not marker:
+        return {}
+    return {
+        key: str(value)
+        for key, value in marker.kwargs.items()
+        if value is not None
+    }
+
+
+def _get_display_name(item: pytest.Item) -> str:
+    metadata = _get_testcase_metadata(item)
+    return metadata.get("title", _humanize_test_name(item.nodeid))
 
 
 def _slugify_nodeid(nodeid: str) -> str:
@@ -178,6 +228,9 @@ def _write_issue_bundle(
 
 
 def _infer_actions(item: pytest.Item) -> str:
+    metadata = _get_testcase_metadata(item)
+    if metadata.get("action"):
+        return metadata["action"]
     if item.get_closest_marker("mock_data"):
         return f"Run mock-data scenario for `{item.nodeid}` to validate simulated edge cases or failure handling."
     if item.get_closest_marker("live_api") and item.get_closest_marker("e2e"):
@@ -198,6 +251,9 @@ def _infer_actions(item: pytest.Item) -> str:
 
 
 def _infer_expected_result(item: pytest.Item) -> str:
+    metadata = _get_testcase_metadata(item)
+    if metadata.get("expected_result"):
+        return metadata["expected_result"]
     if item.get_closest_marker("mock_data"):
         return "The simulated scenario should produce the expected behavior, logs, or exception handling without calling the live API."
     if item.get_closest_marker("live_api"):
@@ -214,17 +270,29 @@ def _infer_expected_result(item: pytest.Item) -> str:
 
 
 def _infer_actual_result(item: pytest.Item, report: pytest.TestReport) -> str:
+    metadata = _get_testcase_metadata(item)
+    display_name = _get_display_name(item)
+    expected_result = metadata.get("expected_result") or getattr(item, "expected_result", None)
     response_json = getattr(item, "response_json", None)
+    explicit_actual_result = metadata.get("actual_result")
+    if explicit_actual_result and report.passed:
+        return explicit_actual_result
     if report.failed:
-        return "FAIL: The scenario failed. Review the traceback and expanded application logs for the exact cause."
+        return (
+            f"FAIL: {display_name} did not meet the expected result. "
+            "Review the traceback and expanded application logs for the exact cause."
+        )
+    if expected_result:
+        actual_result = f"PASS: Verified expected result. {expected_result}"
+        if response_json is not None:
+            actual_result += " Attached response data or generated artifacts are available for review."
+        return actual_result
     if response_json is not None:
-        return "PASS: The scenario passed and produced attached response data."
-    return "PASS: The scenario passed and all assertions completed successfully."
+        return f"PASS: {display_name} passed and produced response data or generated artifacts for review."
+    return f"PASS: {display_name} passed and all assertions completed successfully."
 
 
 def _infer_test_type(item: pytest.Item) -> str:
-    if item.get_closest_marker("mock_data"):
-        return "mock_data"
     if item.get_closest_marker("unit"):
         return "unit"
     if item.get_closest_marker("integration"):
@@ -233,6 +301,8 @@ def _infer_test_type(item: pytest.Item) -> str:
         return "e2e"
     if item.get_closest_marker("stress"):
         return "stress"
+    if item.get_closest_marker("mock_data"):
+        return "mock_data"
     return "unclassified"
 
 
@@ -244,8 +314,10 @@ def _results_table_html(label: str, value: str) -> str:
     escaped_label = escape(label)
     escaped_value = escape(value)
     return (
-        f"<div><strong>{escaped_label}:</strong></div>"
-        f"<pre style='white-space: pre-wrap; margin: 0.35rem 0 0;'>{escaped_value}</pre>"
+        "<div class='detail-card'>"
+        f"<div class='detail-card__label'>{escaped_label}</div>"
+        f"<pre class='detail-card__value'>{escaped_value}</pre>"
+        "</div>"
     )
 
 
@@ -400,6 +472,29 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if item.get_closest_marker("stress") and not config.getoption("--run-stress"):
             item.add_marker(pytest.mark.skip(reason="stress tests require --run-stress"))
 
+    items.sort(
+        key=lambda item: (
+            TYPE_ORDER.get(_infer_test_type(item), TYPE_ORDER["unclassified"]),
+            str(item.path),
+            item.location[1],
+            item.name,
+        )
+    )
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    global _CURRENT_TERMINAL_SECTION
+
+    terminal_reporter = item.config.pluginmanager.getplugin("terminalreporter")
+    test_type = _infer_test_type(item)
+    if terminal_reporter and _CURRENT_TERMINAL_SECTION != test_type:
+        terminal_reporter.ensure_newline()
+        terminal_reporter.write_sep("=", f"{test_type.upper()} TESTS")
+        _CURRENT_TERMINAL_SECTION = test_type
+
+    yield
+
 
 def pytest_html_results_table_header(cells: list[Any]) -> None:
     cells[:] = [
@@ -418,15 +513,169 @@ def pytest_html_results_table_row(report: pytest.TestReport, cells: list[Any]) -
     action = getattr(report, "report_actions", "")
     expected_result = getattr(report, "expected_result", "")
     actual_result = getattr(report, "actual_result", "")
+    display_name = getattr(report, "display_name", report.nodeid)
     cells[:] = [
         cells[0],
-        f"<td>{report.nodeid}</td>",
-        f"<td>{test_type}</td>",
-        f"<td>{action}</td>",
-        f"<td>{expected_result}</td>",
-        f"<td>{actual_result}</td>",
+        (
+            "<td>"
+            f"<div class='test-name'>{escape(display_name)}</div>"
+            f"<div class='test-nodeid'>{escape(report.nodeid)}</div>"
+            "</td>"
+        ),
+        f"<td><span class='type-pill type-pill--{escape(test_type)}'>{escape(test_type)}</span></td>",
+        f"<td class='report-cell'>{escape(action)}</td>",
+        f"<td class='report-cell'>{escape(expected_result)}</td>",
+        f"<td class='report-cell'>{escape(actual_result)}</td>",
         cells[-1],
     ]
+
+
+def pytest_html_report_title(report) -> None:
+    report.title = "Bitcoin Automation Test Report"
+
+
+def pytest_html_results_summary(prefix: list[Any], summary: list[Any], postfix: list[Any]) -> None:
+    prefix.extend(
+        [
+            """
+            <style>
+              :root {
+                --bg: #1d2127;
+                --panel: #262c34;
+                --panel-2: #2d343d;
+                --panel-3: #1a1f25;
+                --text: #edf2f7;
+                --muted: #a6b0bd;
+                --line: #3a424d;
+                --accent: #7dd3fc;
+                --accent-2: #f59e0b;
+                --pass: #34d399;
+                --fail: #f87171;
+                --skip: #fbbf24;
+              }
+              body {
+                background:
+                  radial-gradient(circle at top, #39414c 0%, var(--bg) 40%, #171b20 100%);
+                color: var(--text);
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                padding: 20px;
+              }
+              h1, h2, p, a, .log { color: var(--text) !important; }
+              a { color: var(--accent) !important; }
+              #title {
+                font-size: 32px;
+                margin-bottom: 8px;
+              }
+              #environment, #results-table {
+                width: 100%;
+                border-collapse: separate;
+                border-spacing: 0;
+                background: rgba(38, 44, 52, 0.94);
+                border: 1px solid var(--line);
+                border-radius: 18px;
+                overflow: hidden;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+              }
+              #environment td, #results-table th, #results-table td {
+                border: 1px solid var(--line);
+                padding: 14px 16px;
+                vertical-align: top;
+              }
+              #environment tr:nth-child(odd) {
+                background: rgba(255, 255, 255, 0.02);
+              }
+              #results-table th {
+                background: var(--panel-3);
+                color: #ffffff;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                font-size: 11px;
+              }
+              #results-table td {
+                background: rgba(38, 44, 52, 0.9);
+              }
+              .passed .col-result, span.passed { color: var(--pass) !important; font-weight: 700; }
+              .failed .col-result, .error .col-result, span.failed, span.error { color: var(--fail) !important; font-weight: 700; }
+              .skipped .col-result, .xfailed .col-result, .rerun .col-result, span.skipped, span.xfailed, span.rerun { color: var(--skip) !important; font-weight: 700; }
+              .test-name {
+                font-size: 15px;
+                font-weight: 700;
+                color: #ffffff;
+                margin-bottom: 6px;
+              }
+              .test-nodeid {
+                color: var(--muted);
+                font-size: 12px;
+                line-height: 1.5;
+                word-break: break-word;
+              }
+              .type-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 6px 10px;
+                border-radius: 999px;
+                background: #192028;
+                border: 1px solid #394452;
+                color: #dbeafe;
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                font-weight: 700;
+              }
+              .report-cell {
+                line-height: 1.6;
+                min-width: 220px;
+                color: var(--text);
+              }
+              .detail-card {
+                margin: 0 0 16px;
+                padding: 16px 18px;
+                border-radius: 16px;
+                background: var(--panel-3);
+                border: 1px solid var(--line);
+              }
+              .detail-card__label {
+                color: var(--accent-2);
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                font-size: 11px;
+                font-weight: 700;
+                margin-bottom: 8px;
+              }
+              .detail-card__value {
+                margin: 0;
+                white-space: pre-wrap;
+                color: var(--text);
+                font-family: Consolas, "Courier New", monospace;
+              }
+              .logwrapper, .logwrapper .logexpander {
+                background: var(--panel-3) !important;
+                border-color: var(--line) !important;
+              }
+              .logwrapper .log {
+                background: var(--panel-3);
+                border-color: var(--line);
+              }
+              .col-links__extra {
+                display: inline-block;
+                margin: 0 8px 8px 0;
+                padding: 8px 12px;
+                border-radius: 999px;
+                background: #1b2430;
+                border: 1px solid #314053;
+                text-decoration: none;
+              }
+            </style>
+            """,
+            """
+            <section style="margin: 0 0 24px; padding: 28px 30px; border-radius: 22px; background: linear-gradient(135deg, rgba(46, 53, 62, 0.97), rgba(31, 36, 43, 0.97)); border: 1px solid #3a424d; box-shadow: 0 20px 50px rgba(0,0,0,0.30);">
+              <div style="display:inline-block; padding:6px 12px; border-radius:999px; background:#12171d; color:#7dd3fc; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;">QA Evidence</div>
+              <h2 style="margin:14px 0 8px; font-size:28px;">Bitcoin Automation Test Report</h2>
+              <p style="margin:0; color:#a6b0bd; font-size:15px; line-height:1.7;">Dark-mode execution report with clearer test names, explicit expected and actual results, and quick links to issue bundles for assignment-friendly evidence.</p>
+            </section>
+            """,
+        ]
+    )
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -450,6 +699,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
         report.report_actions = str(report_actions)
         report.expected_result = str(expected_result)
         report.actual_result = str(actual_result)
+        report.display_name = _get_display_name(item)
         caplog_fixture = item.funcargs.get("caplog")
         captured_logs = caplog_fixture.text.strip() if caplog_fixture else ""
 

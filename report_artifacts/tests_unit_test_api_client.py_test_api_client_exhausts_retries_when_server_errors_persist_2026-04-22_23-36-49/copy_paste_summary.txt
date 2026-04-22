@@ -1,0 +1,6 @@
+Test: tests/unit/test_api_client.py::test_api_client_exhausts_retries_when_server_errors_persist
+Test Type: unit
+Outcome: passed
+Actions: Simulate repeated HTTP 503 server errors so every retry attempt fails.
+Expected Result: The client should sleep once, raise BTCClientError after the final attempt, and retain the last failed request trace with status code 503.
+Actual Result: PASS: Verified expected result. The client should sleep once, raise BTCClientError after the final attempt, and retain the last failed request trace with status code 503.

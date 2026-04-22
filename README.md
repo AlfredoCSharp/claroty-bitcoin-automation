@@ -4,6 +4,12 @@
 
 This project collects Bitcoin spot-price data from Coinbase, converts each sample into a validated domain object, stores per-run JSON output, generates a graph, and emails a report.
 
+## Author
+
+- Name: `<Your Name>`
+- LinkedIn: `<https://www.linkedin.com/in/your-profile>`
+- GitHub: `<https://github.com/your-username>`
+
 The codebase follows a layered structure and a practical QA-focused test strategy:
 
 ```text

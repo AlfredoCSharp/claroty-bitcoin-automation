@@ -7,7 +7,12 @@ import pytest
 from utils.email_sender import EmailConfigurationError, EmailDeliveryError, EmailSender
 
 
-def test_send_email_sends_message_with_attachment(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Email sender delivers an HTML report with the graph attached",
+    action="Send a report email through the SMTP mock using a generated PNG attachment and inspect the outbound message.",
+    expected_result="The sender should start TLS, authenticate, send one message, attach the graph, and include the HTML checklist content in the email body.",
+)
+def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     smtp_instance = MagicMock()
@@ -32,9 +37,20 @@ def test_send_email_sends_message_with_attachment(temp_dir) -> None:
     smtp_instance.__enter__().starttls.assert_called_once()
     smtp_instance.__enter__().login.assert_called_once_with("sender@example.com", "secret")
     smtp_instance.__enter__().send_message.assert_called_once()
+    sent_message = smtp_instance.__enter__().send_message.call_args.args[0]
+    html_part = sent_message.get_body(preferencelist=("html",))
+    assert html_part is not None
+    html_body = html_part.get_content()
+    assert "Home Assignment Submission Checklist" in html_body
+    assert "Archive the Python code and automated tests into a ZIP file." in html_body
 
 
-def test_send_email_raises_when_configuration_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.testcase(
+    title="Email sender fails fast when configuration is missing",
+    action="Clear the required environment variables and call EmailSender.send_email() without any explicit SMTP configuration.",
+    expected_result="The sender should raise EmailConfigurationError listing that required email configuration is missing.",
+)
+def test_email_sender_raises_configuration_error_when_required_settings_are_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in ("EMAIL_SENDER", "EMAIL_PASSWORD", "EMAIL_RECEIVER", "SMTP_SERVER", "SMTP_PORT"):
         monkeypatch.delenv(key, raising=False)
 
@@ -50,7 +66,12 @@ def test_send_email_raises_when_configuration_is_missing(monkeypatch: pytest.Mon
         sender.send_email("subject", "body", tmp_path := "graph.png")
 
 
-def test_send_email_raises_when_attachment_is_missing() -> None:
+@pytest.mark.testcase(
+    title="Email sender rejects missing attachment files",
+    action="Call EmailSender.send_email() with an attachment path that does not exist on disk.",
+    expected_result="The sender should raise FileNotFoundError before attempting any SMTP interaction.",
+)
+def test_email_sender_raises_file_not_found_when_attachment_is_missing() -> None:
     sender = EmailSender(
         sender="sender@example.com",
         password="secret",
@@ -63,7 +84,12 @@ def test_send_email_raises_when_attachment_is_missing() -> None:
         sender.send_email("subject", "body", "missing.png")
 
 
-def test_send_email_raises_when_subject_is_empty(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Email sender rejects empty message subjects",
+    action="Call EmailSender.send_email() with an empty subject string and a valid attachment path.",
+    expected_result="The sender should raise ValueError indicating that the subject must not be empty.",
+)
+def test_email_sender_rejects_empty_subject_lines(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     sender = EmailSender(
@@ -78,7 +104,12 @@ def test_send_email_raises_when_subject_is_empty(temp_dir) -> None:
         sender.send_email("", "body", attachment)
 
 
-def test_send_email_wraps_login_failures(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Email sender wraps SMTP login failures in a delivery error",
+    action="Force the SMTP mock to fail during login while sending a valid report email.",
+    expected_result="The sender should raise EmailDeliveryError so authentication failures are surfaced consistently.",
+)
+def test_email_sender_wraps_login_failures_as_delivery_errors(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     smtp_instance = MagicMock()
@@ -98,7 +129,12 @@ def test_send_email_wraps_login_failures(temp_dir) -> None:
         sender.send_email("subject", "body", attachment)
 
 
-def test_send_email_wraps_smtp_failures(temp_dir) -> None:
+@pytest.mark.testcase(
+    title="Email sender wraps SMTP send failures in a delivery error",
+    action="Force the SMTP mock to fail when sending the prepared email message.",
+    expected_result="The sender should raise EmailDeliveryError so transport failures are surfaced consistently.",
+)
+def test_email_sender_wraps_send_failures_as_delivery_errors(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     smtp_instance = MagicMock()

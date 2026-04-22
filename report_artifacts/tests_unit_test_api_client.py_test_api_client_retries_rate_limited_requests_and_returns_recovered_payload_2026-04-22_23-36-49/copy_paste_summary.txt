@@ -1,0 +1,6 @@
+Test: tests/unit/test_api_client.py::test_api_client_retries_rate_limited_requests_and_returns_recovered_payload
+Test Type: unit
+Outcome: passed
+Actions: Simulate an HTTP 429 rate-limit error followed by a successful API response using an injected session object.
+Expected Result: The client should retry once, sleep for the configured delay, return the recovered payload, and store a successful last request trace.
+Actual Result: PASS: Verified expected result. The client should retry once, sleep for the configured delay, return the recovered payload, and store a successful last request trace.

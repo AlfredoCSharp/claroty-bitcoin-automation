@@ -1,2 +1,0 @@
-INFO     btc_app.EmailSender:email_sender.py:60 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\76f01182-9f2f-4409-a34a-89894d9f0e47\graph.png
-ERROR    btc_app.EmailSender:email_sender.py:82 Failed to send BTC report email: smtp down

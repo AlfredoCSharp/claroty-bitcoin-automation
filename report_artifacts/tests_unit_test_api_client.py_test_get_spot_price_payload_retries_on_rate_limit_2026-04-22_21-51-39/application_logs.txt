@@ -1,5 +1,0 @@
-INFO     btc_app.BTCClient:bitcoin_client.py:78 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/2)
-ERROR    btc_app.BTCClient:bitcoin_client.py:148 BTC API attempt 1 failed after 0.000 seconds with status 429: Failed to call BTC API: rate limited
-WARNING  btc_app.BTCClient:bitcoin_client.py:158 Retrying BTC API request in 1.00 seconds
-INFO     btc_app.BTCClient:bitcoin_client.py:78 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 2/2)
-INFO     btc_app.BTCClient:bitcoin_client.py:140 Received BTC API response successfully with status 200 in 0.000 seconds

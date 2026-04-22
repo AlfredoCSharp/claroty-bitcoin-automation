@@ -10,7 +10,12 @@ from utils.file_handler import FileHandler
 
 
 @pytest.mark.live_api
-def test_btc_service_persists_records_with_real_file_handler(temp_dir, live_btc_payload) -> None:
+@pytest.mark.testcase(
+    title="Service persists multiple live records through the real file handler",
+    action="Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.",
+    expected_result="The persisted JSON should load back as two BTCPriceRecord objects with positive prices.",
+)
+def test_service_persists_multiple_live_records_with_the_real_file_handler(temp_dir, live_btc_payload) -> None:
     file_handler = FileHandler(output_file=temp_dir / "btc_prices.json")
     now_values = iter([
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),

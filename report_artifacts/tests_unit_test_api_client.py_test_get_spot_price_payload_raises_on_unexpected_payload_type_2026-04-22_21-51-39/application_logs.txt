@@ -1,3 +1,0 @@
-INFO     btc_app.BTCClient:bitcoin_client.py:78 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/2)
-ERROR    btc_app.BTCClient:bitcoin_client.py:148 BTC API attempt 1 failed after 0.000 seconds with status <Mock name='get().status_code' id='1964084973584'>: BTC API returned an unexpected payload type
-ERROR    btc_app.BTCClient:bitcoin_client.py:165 Encountered a non-retryable BTC API error, aborting retries
