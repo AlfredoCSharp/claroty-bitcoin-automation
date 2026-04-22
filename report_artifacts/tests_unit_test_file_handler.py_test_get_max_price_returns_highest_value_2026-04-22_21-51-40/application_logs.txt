@@ -1,0 +1,3 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 3 BTC records to tests\_tmp\f5407bb4-7a58-421e-abd8-3b11e59656fa\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 3 BTC records from tests\_tmp\f5407bb4-7a58-421e-abd8-3b11e59656fa\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:86 Calculated max BTC price 54000.00 from 3 records

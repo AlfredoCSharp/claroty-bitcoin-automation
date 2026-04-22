@@ -1,2 +1,0 @@
-INFO     btc_app.main:main.py:77 Starting BTC collection run
-ERROR    btc_app.main:main.py:120 Run summary saved to tests\_tmp\40261a64-069d-4e8d-a7d2-c00f1dd2112f\btc_prices_graph_failure_run_summary.json
