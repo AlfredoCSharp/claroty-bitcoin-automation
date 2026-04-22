@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from utils.logger import APP_LOGGER_NAME
 
 REPORT_ARTIFACTS_DIR = Path("report_artifacts")
 
@@ -52,31 +53,52 @@ def report_payloads(request: pytest.FixtureRequest):
         response_json: Any | None = None,
         note: str | None = None,
         request_timestamp: datetime | None = None,
+        actions: str | None = None,
+        expected_result: str | None = None,
+        actual_result: str | None = None,
     ) -> None:
         request.node.request_json = request_json
         request.node.response_json = response_json
         request.node.report_note = note
         request.node.request_timestamp = request_timestamp or datetime.now().astimezone()
+        request.node.report_actions = actions
+        request.node.expected_result = expected_result
+        request.node.actual_result = actual_result
 
     return _attach
 
 
 @pytest.fixture
 def attach_caplog(caplog: pytest.LogCaptureFixture):
-    attached_loggers: list[logging.Logger] = []
+    adjusted_loggers: list[tuple[logging.Logger, int]] = []
 
     def _attach(logger_name: str, level: int = logging.INFO) -> pytest.LogCaptureFixture:
         logger = logging.getLogger(logger_name)
-        logger.addHandler(caplog.handler)
+        adjusted_loggers.append((logger, logger.level))
         logger.setLevel(min(logger.level, level) if logger.level else level)
-        attached_loggers.append(logger)
         caplog.set_level(level)
         return caplog
 
     yield _attach
 
-    for logger in attached_loggers:
-        logger.removeHandler(caplog.handler)
+    for logger, previous_level in adjusted_loggers:
+        logger.setLevel(previous_level)
+
+
+@pytest.fixture(autouse=True)
+def capture_app_logs_for_report(request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture):
+    app_logger = logging.getLogger(APP_LOGGER_NAME)
+    app_logger.addHandler(caplog.handler)
+    caplog.set_level(logging.INFO)
+
+    if not hasattr(request.node, "report_actions"):
+        request.node.report_actions = f"Execute {request.node.nodeid}"
+    if not hasattr(request.node, "expected_result"):
+        request.node.expected_result = "The test assertions should succeed for the exercised scenario."
+
+    yield
+
+    app_logger.removeHandler(caplog.handler)
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -110,6 +132,26 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
         response_json = getattr(item, "response_json", None)
         report_note = getattr(item, "report_note", None)
         request_timestamp = getattr(item, "request_timestamp", None)
+        report_actions = getattr(item, "report_actions", f"Execute {item.nodeid}")
+        expected_result = getattr(
+            item,
+            "expected_result",
+            "The test assertions should succeed for the exercised scenario.",
+        )
+        actual_result = getattr(
+            item,
+            "actual_result",
+            "Assertions passed." if report.passed else "Assertions failed.",
+        )
+        caplog_fixture = item.funcargs.get("caplog")
+        captured_logs = caplog_fixture.text.strip() if caplog_fixture else ""
+
+        extras.append(pytest_html.extras.text(str(report_actions), name="Actions"))
+        extras.append(pytest_html.extras.text(str(expected_result), name="Expected Result"))
+        extras.append(pytest_html.extras.text(str(actual_result), name="Actual Result"))
+
+        log_output = captured_logs or "No application logs were emitted during this test."
+        extras.append(pytest_html.extras.text(log_output, name="Application Logs"))
 
         if request_json is not None:
             extras.append(pytest_html.extras.text(_format_json(request_json), name="Request JSON"))

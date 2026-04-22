@@ -34,6 +34,7 @@ class FileHandler:
         """Load all BTC records from disk, returning an empty list when no file exists."""
 
         if not self.output_path.exists():
+            self.logger.info("Output file does not exist yet: %s", self.output_path)
             return []
 
         try:
@@ -51,10 +52,13 @@ class FileHandler:
             raise FileHandlerError("Output JSON must contain a list of BTC records")
 
         try:
-            return [BTCPriceRecord.from_dict(item) for item in raw_data]
+            records = [BTCPriceRecord.from_dict(item) for item in raw_data]
         except BTCPriceRecordValidationError as exc:
             self.logger.error("Output JSON contains invalid BTC record data: %s", exc)
             raise FileHandlerError(f"Output JSON contains invalid BTC record data: {exc}") from exc
+
+        self.logger.info("Loaded %s BTC records from %s", len(records), self.output_path)
+        return records
 
     def save_records(self, records: Iterable[BTCPriceRecord]) -> None:
         """Persist the full record collection to disk."""
@@ -69,13 +73,18 @@ class FileHandler:
             self.logger.error("Unable to write output file: %s", self.output_path)
             raise FileHandlerError(f"Unable to write output file: {self.output_path}") from exc
 
+        self.logger.info("Saved %s BTC records to %s", len(serialized_records), self.output_path)
+
     def get_max_price(self) -> float:
         """Return the highest BTC price stored in the output file."""
 
         records = self.load_records()
         if not records:
+            self.logger.info("No BTC records available when calculating max price")
             return 0.0
-        return max(record.price_usd for record in records)
+        max_price = max(record.price_usd for record in records)
+        self.logger.info("Calculated max BTC price %.2f from %s records", max_price, len(records))
+        return max_price
 
     @staticmethod
     def _coerce_record(record: BTCPriceRecord) -> BTCPriceRecord:

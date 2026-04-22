@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 
 from models.btc_price_record import BTCPriceRecord
 from utils.file_handler import FileHandler
+from utils.logger import get_logger
 
 
 class GraphGenerator:
@@ -25,17 +26,22 @@ class GraphGenerator:
         self.input_path = Path(input_file)
         self.output_path = Path(output_file)
         self.file_handler = file_handler or FileHandler(output_file=self.input_path)
+        self.logger = get_logger(self.__class__.__name__)
 
     def generate_graph(self) -> str:
         """Create a sorted, formatted line chart and return the image path."""
 
+        self.logger.info("Starting graph generation from %s", self.input_path)
+
         if not self.input_path.exists() and self.file_handler.output_path == self.input_path:
+            self.logger.error("Input file does not exist: %s", self.input_path)
             raise FileNotFoundError(f"{self.input_path} does not exist")
 
         records = self.file_handler.load_records()
         normalized_records = self._normalize_records(records)
 
         if not normalized_records:
+            self.logger.error("No records found in JSON file: %s", self.input_path)
             raise ValueError("No records found in JSON file")
 
         sorted_records = sorted(normalized_records, key=lambda record: record.timestamp)
@@ -63,6 +69,11 @@ class GraphGenerator:
 
         figure.savefig(self.output_path, dpi=150, bbox_inches="tight")
         plt.close(figure)
+        self.logger.info(
+            "Generated BTC graph with %s points at %s",
+            len(sorted_records),
+            self.output_path,
+        )
 
         return str(self.output_path)
 
