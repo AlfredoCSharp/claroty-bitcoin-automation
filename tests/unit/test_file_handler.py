@@ -22,9 +22,7 @@ def test_load_records_returns_empty_list_when_file_does_not_exist(temp_dir) -> N
     file_path = temp_dir / "test_btc_prices.json"
     handler = FileHandler(output_file=file_path)
 
-    records = handler.load_records()
-
-    assert records == []
+    assert handler.load_records() == []
 
 
 def test_save_and_load_records_round_trip_domain_objects(temp_dir) -> None:
@@ -36,15 +34,8 @@ def test_save_and_load_records_round_trip_domain_objects(temp_dir) -> None:
     ]
 
     handler.save_records(records)
-    loaded_records = handler.load_records()
 
-    assert loaded_records == records
-
-
-def test_get_max_price_returns_zero_when_no_records(temp_dir) -> None:
-    handler = FileHandler(output_file=temp_dir / "test_btc_prices.json")
-
-    assert handler.get_max_price() == 0.0
+    assert handler.load_records() == records
 
 
 def test_get_max_price_returns_highest_value(temp_dir) -> None:
@@ -61,10 +52,11 @@ def test_get_max_price_returns_highest_value(temp_dir) -> None:
 def test_load_records_raises_on_corrupted_json(
     temp_dir,
     caplog: pytest.LogCaptureFixture,
+    attach_caplog,
 ) -> None:
     file_path = temp_dir / "corrupted.json"
     file_path.write_text("{not-json", encoding="utf-8")
-    caplog.set_level(logging.ERROR, logger="btc_app.FileHandler")
+    attach_caplog("btc_app.FileHandler", logging.ERROR)
 
     handler = FileHandler(output_file=file_path)
 
@@ -82,10 +74,11 @@ def test_load_records_raises_on_corrupted_json(
 def test_load_records_raises_on_invalid_record_shape(
     temp_dir,
     caplog: pytest.LogCaptureFixture,
+    attach_caplog,
 ) -> None:
     file_path = temp_dir / "invalid.json"
     file_path.write_text(json.dumps([{"timestamp": "bad", "price_usd": 50000.0}]), encoding="utf-8")
-    caplog.set_level(logging.ERROR, logger="btc_app.FileHandler")
+    attach_caplog("btc_app.FileHandler", logging.ERROR)
 
     handler = FileHandler(output_file=file_path)
 

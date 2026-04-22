@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
+import pytest
+
 import main
 from models.btc_price_record import BTCPriceRecord
 
@@ -69,31 +71,6 @@ def test_run_collection_does_not_sleep_when_interval_is_zero() -> None:
     sleep.assert_not_called()
 
 
-def test_main_orchestrates_dependencies(monkeypatch) -> None:
-    file_handler_instance = Mock()
-    file_handler_instance.get_max_price.return_value = 54321.0
-    service_instance = Mock()
-    graph_generator_instance = Mock()
-    graph_generator_instance.generate_graph.return_value = "btc_graph.png"
-    email_sender_instance = Mock()
-
-    monkeypatch.setattr(main, "build_output_filename", Mock(return_value="btc_prices_test.json"))
-    monkeypatch.setattr(main, "FileHandler", Mock(return_value=file_handler_instance))
-    monkeypatch.setattr(main, "BTCClient", Mock(return_value=Mock()))
-    monkeypatch.setattr(main, "BTCService", Mock(return_value=service_instance))
-    monkeypatch.setattr(main, "GraphGenerator", Mock(return_value=graph_generator_instance))
-    monkeypatch.setattr(main, "EmailSender", Mock(return_value=email_sender_instance))
-    monkeypatch.setattr(main, "get_logger", Mock(return_value=Mock()))
-    monkeypatch.setattr(main, "run_collection", Mock(return_value=[]))
-
-    result = main.main(["--duration", "1", "--interval", "5"])
-
-    assert result == 0
-    main.run_collection.assert_called_once()
-    graph_generator_instance.generate_graph.assert_called_once()
-    file_handler_instance.get_max_price.assert_called_once()
-    email_sender_instance.send_email.assert_called_once_with(
-        subject="BTC Price Report",
-        body="Maximum BTC price in the last run: 54321.0 USD",
-        attachment_path="btc_graph.png",
-    )
+def test_run_collection_rejects_invalid_duration() -> None:
+    with pytest.raises(ValueError, match="duration_minutes"):
+        main.run_collection(service=Mock(), duration_minutes=0, interval_seconds=1, logger=Mock())

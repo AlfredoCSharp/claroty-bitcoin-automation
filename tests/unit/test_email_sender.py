@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -48,7 +47,7 @@ def test_send_email_raises_when_configuration_is_missing(monkeypatch: pytest.Mon
     )
 
     with pytest.raises(EmailConfigurationError, match="Missing required email configuration"):
-        sender.send_email("subject", "body", Path("graph.png"))
+        sender.send_email("subject", "body", tmp_path := "graph.png")
 
 
 def test_send_email_raises_when_attachment_is_missing() -> None:

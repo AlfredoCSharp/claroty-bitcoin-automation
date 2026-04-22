@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
@@ -73,11 +74,17 @@ def test_save_record_rejects_non_domain_object() -> None:
         service.save_record({"timestamp": "2026-04-19T10:01:00+00:00", "price_usd": 51000.0})  # type: ignore[arg-type]
 
 
-def test_collect_single_record_wraps_client_errors() -> None:
+def test_collect_single_record_wraps_client_errors_and_logs(
+    caplog: pytest.LogCaptureFixture,
+    attach_caplog,
+) -> None:
     client = Mock()
     client.get_spot_price_payload.side_effect = BTCClientError("request failed")
+    attach_caplog("btc_app.BTCService", logging.INFO)
 
     service = BTCService(client=client, file_handler=Mock())
 
     with pytest.raises(BTCServiceError, match="Failed to collect BTC record"):
         service.collect_single_record()
+
+    assert any("Collecting a single BTC price record" in record.message for record in caplog.records)

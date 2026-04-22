@@ -4,7 +4,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import matplotlib
 import matplotlib.dates as mdates
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from models.btc_price_record import BTCPriceRecord

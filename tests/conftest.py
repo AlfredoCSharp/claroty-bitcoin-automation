@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import uuid
@@ -58,6 +59,24 @@ def report_payloads(request: pytest.FixtureRequest):
         request.node.request_timestamp = request_timestamp or datetime.now().astimezone()
 
     return _attach
+
+
+@pytest.fixture
+def attach_caplog(caplog: pytest.LogCaptureFixture):
+    attached_loggers: list[logging.Logger] = []
+
+    def _attach(logger_name: str, level: int = logging.INFO) -> pytest.LogCaptureFixture:
+        logger = logging.getLogger(logger_name)
+        logger.addHandler(caplog.handler)
+        logger.setLevel(min(logger.level, level) if logger.level else level)
+        attached_loggers.append(logger)
+        caplog.set_level(level)
+        return caplog
+
+    yield _attach
+
+    for logger in attached_loggers:
+        logger.removeHandler(caplog.handler)
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
