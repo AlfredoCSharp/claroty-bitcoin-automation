@@ -1,0 +1,1 @@
+INFO     btc_app.BTCService:bitcoin_service.py:41 Collecting a single BTC price record

@@ -152,6 +152,8 @@ What happens during a run:
 - The service layer converts the payload into a `BTCPriceRecord`.
 - The run is saved into a new timestamped JSON file such as `btc_prices_2026-04-22_09-36-46.json`.
 - A graph image is generated as `btc_graph.png`.
+- A graph metadata file is generated as `btc_graph.meta.json`.
+- A run summary manifest is generated as `btc_prices_..._run_summary.json`.
 - A report email is sent if SMTP settings are configured correctly.
 - Logs are written to `logs/app.log`.
 
@@ -159,6 +161,8 @@ What happens during a run:
 
 - `btc_prices_YYYY-MM-DD_HH-MM-SS.json`: Raw persisted samples for a single run
 - `btc_graph.png`: Graph generated from the current run output
+- `btc_graph.meta.json`: Metadata describing min/max/latest values and sample count
+- `btc_prices_..._run_summary.json`: Structured success/failure summary for the run
 - `logs/app.log`: Runtime logs
 - `logs/pytest.log`: Detailed pytest log file
 - `report.html`: Self-contained pytest HTML report
@@ -176,10 +180,12 @@ Each JSON entry looks like this:
 
 The project uses a test pyramid:
 
-- `tests/unit`: fast isolated tests using mocks, dummies, and focused failure-path coverage
-- `tests/integration`: local component collaboration using real files and real internal interactions
-- `tests/e2e`: full workflow execution through `main(argv=...)`, mocking only external boundaries such as HTTP, SMTP, and sleep
+- `tests/unit`: focused tests for individual modules; API-facing unit tests use the live Coinbase API by default
+- `tests/integration`: local component collaboration using real files and real internal interactions, with live Coinbase data for API-facing paths
+- `tests/e2e`: full workflow execution through `main(argv=...)`, using the live Coinbase API by default
 - `tests/stress`: opt-in repeated local workload tests for collection, persistence, and graph generation
+
+Mock-data tests are still kept for debugging and failure-path simulation, and they run by default alongside the live-path tests so positive and negative flows are both exercised in normal test runs.
 
 This gives fast feedback at the bottom, stronger component confidence in the middle, and realistic workflow coverage at the top.
 
@@ -204,6 +210,7 @@ That folder contains the reproducible output for the run, including:
 - `logs/test.log`
 - `generated/` with JSON files, graph PNG files, and test-created artifacts
 - `report_artifacts/` with linked JSON and log artifacts used by the HTML report
+- per-test issue bundles with `bug_report.md`, `bug_report.json`, `copy_paste_summary.txt`, request/response JSON, and logs
 
 ## Run Tests
 
@@ -216,6 +223,8 @@ python -m pytest
 ```powershell
 python scripts/run_tests.py
 ```
+
+By default, the API-facing tests in the suite call the real Coinbase BTC spot-price endpoint.
 
 ### Run only unit tests
 
@@ -256,6 +265,18 @@ python -m pytest --run-stress -m stress
 ```powershell
 python scripts/run_tests.py --layer stress
 ```
+
+### Run mock-data tests explicitly by marker
+
+```bash
+python -m pytest -m mock_data
+```
+
+```powershell
+python scripts/run_tests.py --mock-data-only
+```
+
+These tests simulate API failures, invalid JSON, retry conditions, and other edge cases that cannot be reproduced reliably with the live API.
 
 ### Run a specific test file
 
@@ -304,16 +325,25 @@ python -m pytest --run-stress -m stress
 
 The suite covers:
 
-- API happy paths, retries, invalid JSON, and unexpected payloads
+- live Coinbase API happy paths for API-facing tests
+- mock-data retry, invalid JSON, and unexpected payload simulations as part of the normal suite
+- rate limiting, server-error retry handling, and non-retryable API failures
 - Domain model validation and serialization
 - Service logic and interaction with persistence
 - File persistence and corrupted JSON scenarios
-- Graph generation edge cases and record normalization
+- Graph generation edge cases, metadata generation, and record normalization
 - Email delivery with mocked SMTP
+- Email configuration, login failure, and send failure scenarios
 - Collection loop behavior
 - Real local integration between service, file handling, and graph creation
-- End-to-end workflow success and failure paths
+- End-to-end workflow success and failure paths, including run summary generation
 - Opt-in stress validation for repeated collection, file writes, and graph generation
+
+Note:
+
+- Not every unit test needs the live API. Purely local units such as the domain model, file handling, graph generation, and email composition still test local behavior directly.
+- The live-API tests preflight against Coinbase and skip cleanly if the network is unavailable.
+- Real SMTP delivery is still not used in the automated test suite. Email sending remains controlled in tests to avoid accidental mail delivery during repeated runs.
 
 ## HTML Test Report
 
@@ -330,8 +360,18 @@ The report includes:
 - Embedded request JSON for API-oriented tests
 - Embedded response JSON for API/service tests
 - Links to saved API response JSON artifacts with request date/time in the link name
-- Links to saved application log artifacts per test
+- Downloadable `Bug Report` and `Bug Report JSON` artifacts per test
+- Downloadable `Copy Summary` text files for issue creation and copy/paste
 - Actions, expected result, actual result, and application logs for every expanded test
+
+Each bug-report artifact includes:
+
+- test name and test type
+- expected result
+- actual result
+- request and response payloads when available
+- application logs
+- failure details for failed tests
 
 Open the report locally in a browser after the test run:
 
@@ -351,6 +391,12 @@ python -m pytest --cov=. --cov-report=term-missing
 
 ```powershell
 python scripts/run_tests.py --coverage
+```
+
+To combine coverage with the debugging-oriented mock-data scenarios:
+
+```powershell
+python scripts/run_tests.py --coverage --mock-data-only
 ```
 
 ### HTML coverage report
@@ -395,4 +441,6 @@ python -m pytest -m e2e
 python -m pytest --run-stress -m stress
 python -m pytest --cov=. --cov-report=term-missing
 python scripts/run_tests.py --coverage
+python -m pytest -m mock_data
+python scripts/run_tests.py --mock-data-only
 ```

@@ -63,6 +63,41 @@ def test_send_email_raises_when_attachment_is_missing() -> None:
         sender.send_email("subject", "body", "missing.png")
 
 
+def test_send_email_raises_when_subject_is_empty(temp_dir) -> None:
+    attachment = temp_dir / "graph.png"
+    attachment.write_bytes(b"fake-png")
+    sender = EmailSender(
+        sender="sender@example.com",
+        password="secret",
+        receiver="receiver@example.com",
+        smtp_server="smtp.example.com",
+        smtp_port=587,
+    )
+
+    with pytest.raises(ValueError, match="subject must not be empty"):
+        sender.send_email("", "body", attachment)
+
+
+def test_send_email_wraps_login_failures(temp_dir) -> None:
+    attachment = temp_dir / "graph.png"
+    attachment.write_bytes(b"fake-png")
+    smtp_instance = MagicMock()
+    smtp_instance.__enter__().login.side_effect = OSError("bad credentials")
+    smtp_factory = Mock(return_value=smtp_instance)
+
+    sender = EmailSender(
+        sender="sender@example.com",
+        password="secret",
+        receiver="receiver@example.com",
+        smtp_server="smtp.example.com",
+        smtp_port=587,
+        smtp_factory=smtp_factory,
+    )
+
+    with pytest.raises(EmailDeliveryError, match="Failed to send email report"):
+        sender.send_email("subject", "body", attachment)
+
+
 def test_send_email_wraps_smtp_failures(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")

@@ -64,6 +64,7 @@ def test_generate_graph_creates_output_file_from_sorted_domain_records(temp_dir)
 
     assert graph_path.exists()
     assert graph_path.stat().st_size > 0
+    assert generator.metadata_output_path.exists()
     assert result == str(graph_path)
 
 
@@ -83,6 +84,24 @@ def test_generate_graph_accepts_iso_timestamp_strings_from_record_like_objects(t
 
     assert graph_path.exists()
     assert result == str(graph_path)
+
+
+def test_generate_graph_allows_duplicate_timestamps(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50010.0),
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+    )
+
+    result = generator.generate_graph()
+
+    assert result == str(graph_path)
+    assert generator.metadata_output_path.exists()
 
 
 def test_generate_graph_raises_when_record_is_missing_timestamp(temp_dir) -> None:
@@ -134,6 +153,19 @@ def test_generate_graph_raises_on_invalid_iso_timestamp(temp_dir) -> None:
     )
 
     with pytest.raises(ValueError, match="invalid ISO timestamp"):
+        generator.generate_graph()
+
+
+def test_generate_graph_raises_on_non_finite_price(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [DummyRecord(timestamp="2026-04-19T10:00:00+00:00", price_usd=float("inf"))]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+    )
+
+    with pytest.raises(ValueError, match="Invalid record for graph generation"):
         generator.generate_graph()
 
 

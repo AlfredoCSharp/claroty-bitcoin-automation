@@ -57,6 +57,7 @@ class EmailSender:
         attachment = Path(attachment_path)
         if not attachment.exists():
             raise FileNotFoundError(f"Attachment file does not exist: {attachment}")
+        self.logger.info("Preparing BTC report email for %s with attachment %s", self.receiver, attachment)
 
         message = EmailMessage()
         message["Subject"] = subject
@@ -78,6 +79,7 @@ class EmailSender:
                 server.login(self.sender, self.password)
                 server.send_message(message)
         except (OSError, smtplib.SMTPException) as exc:
+            self.logger.error("Failed to send BTC report email: %s", exc)
             raise EmailDeliveryError(f"Failed to send email report: {exc}") from exc
 
         self.logger.info("Sent BTC report email to %s", self.receiver)

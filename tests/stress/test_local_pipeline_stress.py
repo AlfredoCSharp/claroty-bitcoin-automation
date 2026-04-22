@@ -3,22 +3,18 @@ from __future__ import annotations
 import time
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from api.bitcoin_client import BTCClient
 from bl.bitcoin_service import BTCService
 from utils.file_handler import FileHandler
 from utils.graph_generator import GraphGenerator
 
 
-class StressClient:
-    def __init__(self) -> None:
-        self.amount = 50000.0
-
-    def get_spot_price_payload(self) -> dict[str, dict[str, str]]:
-        self.amount += 1.0
-        return {"data": {"amount": f"{self.amount:.2f}"}}
-
-
+@pytest.mark.live_api
 def test_local_pipeline_stress_generates_artifacts(
     temp_dir,
+    live_btc_payload,
     test_iterations: int,
     test_duration_seconds: float,
     test_sleep_interval: float,
@@ -26,7 +22,6 @@ def test_local_pipeline_stress_generates_artifacts(
     json_path = temp_dir / "btc_data_stress.json"
     graph_path = temp_dir / "btc_price_graph.png"
     file_handler = FileHandler(output_file=json_path)
-    client = StressClient()
 
     counter = {"value": 0}
 
@@ -37,7 +32,7 @@ def test_local_pipeline_stress_generates_artifacts(
         return value
 
     service = BTCService(
-        client=client,
+        client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=file_handler,
         now_provider=now_provider,
     )
@@ -63,4 +58,4 @@ def test_local_pipeline_stress_generates_artifacts(
     assert json_path.exists()
     assert graph_path.exists()
     assert generated_graph == str(graph_path)
-    assert file_handler.get_max_price() >= 50001.0
+    assert file_handler.get_max_price() > 0

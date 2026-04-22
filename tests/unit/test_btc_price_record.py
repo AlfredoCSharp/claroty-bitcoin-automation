@@ -61,6 +61,30 @@ def test_from_api_payload_rejects_missing_amount() -> None:
         )
 
 
+def test_from_api_payload_rejects_missing_data_object() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="missing a valid 'data' object"):
+        BTCPriceRecord.from_api_payload(
+            {},
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        )
+
+
+def test_from_api_payload_rejects_non_numeric_amount() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="invalid BTC price amount"):
+        BTCPriceRecord.from_api_payload(
+            {"data": {"amount": "abc"}},
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        )
+
+
 def test_from_dict_rejects_invalid_timestamp() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="invalid timestamp"):
         BTCPriceRecord.from_dict({"timestamp": "bad", "price_usd": 50000.0})
+
+
+def test_record_rejects_non_finite_price() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="positive finite"):
+        BTCPriceRecord(
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+            price_usd=float("nan"),
+        )

@@ -25,6 +25,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--function", help="Run a specific test function within the selected file.")
     parser.add_argument("--keyword", help="Run tests matching a pytest -k expression.")
     parser.add_argument("--coverage", action="store_true", help="Generate terminal and HTML coverage reports.")
+    parser.add_argument(
+        "--use-mock-data",
+        action="store_true",
+        help="Legacy compatibility flag. Mock-data tests now run by default.",
+    )
+    parser.add_argument(
+        "--mock-data-only",
+        action="store_true",
+        help="Run only tests marked with mock_data.",
+    )
     parser.add_argument("--no-html", action="store_true", help="Disable pytest-html report generation.")
     parser.add_argument("--no-artifacts", action="store_true", help="Disable timestamped run directory creation.")
     parser.add_argument("--test-iterations", type=int, default=5, help="Iteration count for configurable tests.")
@@ -78,6 +88,9 @@ def build_pytest_command(args: argparse.Namespace, run_dir: Path | None) -> list
     if args.keyword:
         command.extend(["-k", args.keyword])
 
+    if args.mock_data_only:
+        command.extend(["-m", "mock_data"])
+
     command.extend(args.pytest_args)
     return command
 
@@ -108,6 +121,7 @@ def main() -> int:
     env["TEST_ITERATIONS"] = str(args.test_iterations)
     env["TEST_DURATION_SECONDS"] = str(args.test_duration_seconds)
     env["TEST_SLEEP_INTERVAL"] = str(args.test_sleep_interval)
+    env["INCLUDE_MOCK_DATA"] = "1" if args.use_mock_data else env.get("INCLUDE_MOCK_DATA", "")
 
     command = build_pytest_command(args, run_dir)
     print("Running:", " ".join(command))

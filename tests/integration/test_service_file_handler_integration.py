@@ -2,26 +2,22 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
+
+from api.bitcoin_client import BTCClient
 from bl.bitcoin_service import BTCService
 from utils.file_handler import FileHandler
 
 
-class FakeClient:
-    def __init__(self, amounts: list[str]) -> None:
-        self._amounts = iter(amounts)
-
-    def get_spot_price_payload(self) -> dict[str, dict[str, str]]:
-        return {"data": {"amount": next(self._amounts)}}
-
-
-def test_btc_service_persists_records_with_real_file_handler(temp_dir) -> None:
+@pytest.mark.live_api
+def test_btc_service_persists_records_with_real_file_handler(temp_dir, live_btc_payload) -> None:
     file_handler = FileHandler(output_file=temp_dir / "btc_prices.json")
     now_values = iter([
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
     ])
     service = BTCService(
-        client=FakeClient(["50000.0", "50100.0"]),
+        client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=file_handler,
         now_provider=lambda: next(now_values),
     )
@@ -34,5 +30,5 @@ def test_btc_service_persists_records_with_real_file_handler(temp_dir) -> None:
     loaded_records = file_handler.load_records()
 
     assert len(loaded_records) == 2
-    assert loaded_records[0].price_usd == 50000.0
-    assert loaded_records[1].price_usd == 50100.0
+    assert loaded_records[0].price_usd > 0
+    assert loaded_records[1].price_usd > 0

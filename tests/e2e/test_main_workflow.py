@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -12,6 +11,7 @@ import main
 from bl.bitcoin_service import BTCServiceError
 from utils.email_sender import EmailSender
 from utils.graph_generator import GraphGenerator
+from utils.run_summary import build_run_summary_path
 
 
 class FakeDateTime:
@@ -46,29 +46,26 @@ class FakeSMTP:
         self.sent_messages.append(message)
 
 
+@pytest.mark.live_api
 def test_main_success_flow_uses_real_local_files_and_graphs(
     temp_dir,
+    live_btc_payload,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     output_file = temp_dir / "btc_prices_e2e.json"
     graph_file = temp_dir / "btc_graph_e2e.png"
     sent_messages: list[EmailMessage] = []
-    response = Mock()
-    response.raise_for_status.return_value = None
-    response.json.return_value = {"data": {"amount": "50000.12"}}
 
     FakeDateTime.values = [
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 0, 30, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 1, 5, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 1, 10, tzinfo=timezone.utc),
     ]
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
     monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
-    monkeypatch.setattr(
-        "api.bitcoin_client.requests.get",
-        Mock(return_value=response),
-    )
     monkeypatch.setattr(
         main,
         "GraphGenerator",
@@ -96,9 +93,11 @@ def test_main_success_flow_uses_real_local_files_and_graphs(
     assert result == 0
     assert output_file.exists()
     assert graph_file.exists()
+    assert build_run_summary_path(output_file).exists()
     assert sent_messages
 
 
+@pytest.mark.mock_data
 def test_main_failure_flow_propagates_collection_error(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
@@ -108,6 +107,8 @@ def test_main_failure_flow_propagates_collection_error(
     FakeDateTime.values = [
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 0, 5, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 0, 6, tzinfo=timezone.utc),
     ]
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
@@ -119,3 +120,44 @@ def test_main_failure_flow_propagates_collection_error(
 
     with pytest.raises(BTCServiceError, match="Failed to collect BTC record"):
         main.main(["--duration", "1", "--interval", "0"])
+
+    assert build_run_summary_path(output_file).exists()
+
+
+@pytest.mark.mock_data
+def test_main_failure_flow_writes_run_summary_when_graph_generation_fails(
+    temp_dir,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_file = temp_dir / "btc_prices_graph_failure.json"
+
+    FakeDateTime.values = [
+        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
+        datetime(2026, 4, 22, 10, 1, 5, tzinfo=timezone.utc),
+    ]
+
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {"data": {"amount": "50000.12"}}
+
+    monkeypatch.setattr(main, "datetime", FakeDateTime)
+    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr("api.bitcoin_client.requests.get", Mock(return_value=response))
+
+    class BrokenGraphGenerator:
+        metadata_output_path = temp_dir / "broken_graph.meta.json"
+
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def generate_graph(self) -> str:
+            raise RuntimeError("graph failed")
+
+    monkeypatch.setattr(main, "GraphGenerator", BrokenGraphGenerator)
+
+    with pytest.raises(RuntimeError, match="graph failed"):
+        main.main(["--duration", "1", "--interval", "0"])
+
+    assert build_run_summary_path(output_file).exists()

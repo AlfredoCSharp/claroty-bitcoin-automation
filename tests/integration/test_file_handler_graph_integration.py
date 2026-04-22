@@ -24,3 +24,4 @@ def test_file_handler_and_graph_generator_work_together_with_real_files(temp_dir
     assert result == str(graph_path)
     assert graph_path.exists()
     assert graph_path.stat().st_size > 0
+    assert generator.metadata_output_path.exists()

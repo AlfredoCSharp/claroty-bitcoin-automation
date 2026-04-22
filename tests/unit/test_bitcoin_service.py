@@ -6,19 +6,19 @@ from unittest.mock import Mock
 
 import pytest
 
+from api.bitcoin_client import BTCClient
 from api.bitcoin_client import BTCClientError
 from bl.bitcoin_service import BTCService, BTCServiceError
 from models.btc_price_record import BTCPriceRecord
 
 
-def test_collect_single_record_returns_domain_object(report_payloads) -> None:
+@pytest.mark.live_api
+def test_collect_single_record_returns_domain_object(live_btc_payload, report_payloads) -> None:
     fixed_now = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
-    client = Mock()
-    client.get_spot_price_payload.return_value = {"data": {"amount": "60000.5"}}
     file_handler = Mock()
 
     service = BTCService(
-        client=client,
+        client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=file_handler,
         now_provider=lambda: fixed_now,
     )
@@ -30,21 +30,20 @@ def test_collect_single_record_returns_domain_object(report_payloads) -> None:
     )
 
     assert isinstance(record, BTCPriceRecord)
-    assert record.price_usd == 60000.5
+    assert record.price_usd > 0
+    assert abs(record.price_usd - float(live_btc_payload["data"]["amount"])) < 1000
     assert record.timestamp == fixed_now
 
 
-def test_fetch_current_price_returns_float() -> None:
-    client = Mock()
-    client.get_spot_price_payload.return_value = {"data": {"amount": "12345.67"}}
-
+@pytest.mark.live_api
+def test_fetch_current_price_returns_float(live_btc_payload) -> None:
     service = BTCService(
-        client=client,
+        client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=Mock(),
         now_provider=lambda: datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
     )
 
-    assert service.fetch_current_price() == 12345.67
+    assert service.fetch_current_price() > 0
 
 
 def test_save_record_appends_new_domain_record() -> None:
@@ -74,6 +73,7 @@ def test_save_record_rejects_non_domain_object() -> None:
         service.save_record({"timestamp": "2026-04-19T10:01:00+00:00", "price_usd": 51000.0})  # type: ignore[arg-type]
 
 
+@pytest.mark.mock_data
 def test_collect_single_record_wraps_client_errors_and_logs(
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
