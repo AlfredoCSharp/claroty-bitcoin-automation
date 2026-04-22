@@ -1,0 +1,1 @@
+INFO     btc_app.EmailSender:email_sender.py:83 Sent BTC report email to receiver@example.com

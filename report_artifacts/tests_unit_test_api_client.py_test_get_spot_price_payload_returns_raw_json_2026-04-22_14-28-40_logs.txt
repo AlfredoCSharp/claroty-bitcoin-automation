@@ -1,0 +1,2 @@
+INFO     btc_app.BTCClient:bitcoin_client.py:60 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/3)
+INFO     btc_app.BTCClient:bitcoin_client.py:79 Received BTC API response successfully

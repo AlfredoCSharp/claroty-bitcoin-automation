@@ -37,6 +37,45 @@ def _write_response_artifact(item: pytest.Item, response_json: Any, request_time
     return artifact_path
 
 
+def _write_log_artifact(item: pytest.Item, log_output: str, request_timestamp: datetime) -> Path:
+    REPORT_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    timestamp_for_filename = request_timestamp.strftime("%Y-%m-%d_%H-%M-%S")
+    artifact_path = REPORT_ARTIFACTS_DIR / (
+        f"{_slugify_nodeid(item.nodeid)}_{timestamp_for_filename}_logs.txt"
+    )
+    artifact_path.write_text(log_output, encoding="utf-8")
+    return artifact_path
+
+
+def _infer_actions(item: pytest.Item) -> str:
+    if item.get_closest_marker("unit"):
+        return f"Run isolated unit scenario for `{item.nodeid}` with mocked or dummy dependencies."
+    if item.get_closest_marker("integration"):
+        return f"Run local integration scenario for `{item.nodeid}` using real component collaboration and local files."
+    if item.get_closest_marker("e2e"):
+        return f"Run end-to-end workflow for `{item.nodeid}` through `main(argv=...)` while mocking only external boundaries."
+    return f"Execute `{item.nodeid}`."
+
+
+def _infer_expected_result(item: pytest.Item) -> str:
+    if item.get_closest_marker("unit"):
+        return "The unit under test should return the expected result or raise the expected exception, and all assertions should pass."
+    if item.get_closest_marker("integration"):
+        return "The connected local components should interact correctly and produce the expected local artifacts or persisted data."
+    if item.get_closest_marker("e2e"):
+        return "The end-to-end workflow should complete the expected path with correct side effects, generated files, and mocked external interactions."
+    return "The test assertions should succeed for the exercised scenario."
+
+
+def _infer_actual_result(item: pytest.Item, report: pytest.TestReport) -> str:
+    response_json = getattr(item, "response_json", None)
+    if report.failed:
+        return "The scenario failed. Review the traceback, application logs, and attached artifacts for the exact cause."
+    if response_json is not None:
+        return f"The scenario passed and produced attached response data: {_format_json(response_json)}"
+    return "The scenario passed and all assertions completed successfully."
+
+
 @pytest.fixture
 def temp_dir() -> Path:
     path = Path("tests") / "_tmp" / str(uuid.uuid4())
@@ -92,9 +131,9 @@ def capture_app_logs_for_report(request: pytest.FixtureRequest, caplog: pytest.L
     caplog.set_level(logging.INFO)
 
     if not hasattr(request.node, "report_actions"):
-        request.node.report_actions = f"Execute {request.node.nodeid}"
+        request.node.report_actions = _infer_actions(request.node)
     if not hasattr(request.node, "expected_result"):
-        request.node.expected_result = "The test assertions should succeed for the exercised scenario."
+        request.node.expected_result = _infer_expected_result(request.node)
 
     yield
 
@@ -132,16 +171,16 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
         response_json = getattr(item, "response_json", None)
         report_note = getattr(item, "report_note", None)
         request_timestamp = getattr(item, "request_timestamp", None)
-        report_actions = getattr(item, "report_actions", f"Execute {item.nodeid}")
+        report_actions = getattr(item, "report_actions", _infer_actions(item))
         expected_result = getattr(
             item,
             "expected_result",
-            "The test assertions should succeed for the exercised scenario.",
+            _infer_expected_result(item),
         )
         actual_result = getattr(
             item,
             "actual_result",
-            "Assertions passed." if report.passed else "Assertions failed.",
+            _infer_actual_result(item, report),
         )
         caplog_fixture = item.funcargs.get("caplog")
         captured_logs = caplog_fixture.text.strip() if caplog_fixture else ""
@@ -152,6 +191,10 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
 
         log_output = captured_logs or "No application logs were emitted during this test."
         extras.append(pytest_html.extras.text(log_output, name="Application Logs"))
+        log_timestamp = request_timestamp or datetime.now().astimezone()
+        log_artifact_path = _write_log_artifact(item, log_output, log_timestamp)
+        log_link_name = f"Application Log {log_timestamp.strftime('%Y-%m-%d %H:%M:%S')}"
+        extras.append(pytest_html.extras.url(log_artifact_path.resolve().as_uri(), name=log_link_name))
 
         if request_json is not None:
             extras.append(pytest_html.extras.text(_format_json(request_json), name="Request JSON"))
@@ -160,7 +203,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
             if isinstance(request_timestamp, datetime):
                 artifact_path = _write_response_artifact(item, response_json, request_timestamp)
                 link_name = f"API Response {request_timestamp.strftime('%Y-%m-%d %H:%M:%S')}"
-                extras.append(pytest_html.extras.url(artifact_path.as_posix(), name=link_name))
+                extras.append(pytest_html.extras.url(artifact_path.resolve().as_uri(), name=link_name))
         if report_note:
             extras.append(pytest_html.extras.text(report_note, name="Notes"))
 
