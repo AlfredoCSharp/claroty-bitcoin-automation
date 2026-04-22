@@ -1,2 +1,0 @@
-INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\6967b521-a579-4b7c-b0ae-0f8c2e64f71e\unused.json
-INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\6967b521-a579-4b7c-b0ae-0f8c2e64f71e\unused.json

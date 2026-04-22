@@ -1,0 +1,4 @@
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\874d2581-f626-4ecb-af46-77dd7b13b821\missing_file.json
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\874d2581-f626-4ecb-af46-77dd7b13b821\missing_file.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:40 Input file does not exist: tests\_tmp\874d2581-f626-4ecb-af46-77dd7b13b821\missing_file.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:40 Input file does not exist: tests\_tmp\874d2581-f626-4ecb-af46-77dd7b13b821\missing_file.json

@@ -57,8 +57,10 @@ class BTCService:
 
         try:
             self.logger.info("Saving BTC record to %s", self.file_handler.output_path)
-            append_record = getattr(type(self.file_handler), "append_record", None)
-            if callable(append_record):
+            append_record = getattr(self.file_handler, "append_record", None)
+            has_explicit_instance_append = "append_record" in vars(self.file_handler)
+            has_class_append = callable(getattr(type(self.file_handler), "append_record", None))
+            if callable(append_record) and (has_explicit_instance_append or has_class_append):
                 self.file_handler.append_record(record)
             else:
                 records = self.file_handler.load_records()
