@@ -4,7 +4,7 @@
 
 This project collects Bitcoin spot-price data from Coinbase, converts each sample into a validated domain object, stores per-run JSON output, generates a graph, and emails a report.
 
-The codebase is organized into clear layers:
+The codebase follows a layered structure and a practical QA-focused test strategy:
 
 ```text
 api/
@@ -15,7 +15,7 @@ tests/
 main.py
 ```
 
-## Updated Folder Structure
+## Project Structure
 
 ```text
 claroty-bitcoin-automation/
@@ -26,14 +26,21 @@ claroty-bitcoin-automation/
 |-- models/
 |   `-- btc_price_record.py
 |-- tests/
-|   |-- conftest.py
-|   |-- test_api.py
-|   |-- test_bl.py
-|   |-- test_email_sender.py
-|   |-- test_file_handler.py
-|   |-- test_graph.py
-|   |-- test_main.py
-|   `-- test_missing_files_and_data.py
+|   |-- e2e/
+|   |   `-- test_main_workflow.py
+|   |-- integration/
+|   |   |-- test_file_handler_graph_integration.py
+|   |   |-- test_local_pipeline_integration.py
+|   |   `-- test_service_file_handler_integration.py
+|   |-- unit/
+|   |   |-- test_api_client.py
+|   |   |-- test_bitcoin_service.py
+|   |   |-- test_btc_price_record.py
+|   |   |-- test_collection_logic.py
+|   |   |-- test_email_sender.py
+|   |   |-- test_file_handler.py
+|   |   `-- test_graph_generator.py
+|   `-- conftest.py
 |-- utils/
 |   |-- email_sender.py
 |   |-- file_handler.py
@@ -148,6 +155,7 @@ What happens during a run:
 - `btc_prices_YYYY-MM-DD_HH-MM-SS.json`: Raw persisted samples for a single run
 - `btc_graph.png`: Graph generated from the current run output
 - `logs/app.log`: Runtime logs
+- `logs/pytest.log`: Detailed pytest log file
 - `report.html`: Self-contained pytest HTML report
 
 Each JSON entry looks like this:
@@ -159,35 +167,61 @@ Each JSON entry looks like this:
 }
 ```
 
+## Test Strategy
+
+The project uses a test pyramid:
+
+- `tests/unit`: fast isolated tests using mocks, dummies, and focused failure-path coverage
+- `tests/integration`: local component collaboration using real files and real internal interactions
+- `tests/e2e`: full workflow execution through `main(argv=...)`, mocking only external boundaries such as HTTP, SMTP, and sleep
+
+This gives fast feedback at the bottom, stronger component confidence in the middle, and realistic workflow coverage at the top.
+
 ## Run Tests
 
-### Windows
-
-```powershell
-python -m pytest
-```
-
-### macOS
-
-```bash
-python3 -m pytest
-```
-
-### Mobile
+### Run the full suite
 
 ```bash
 python -m pytest
 ```
 
-The test suite covers:
+### Run only unit tests
 
-- API happy paths and failures
-- Domain model validation
-- Service-layer behavior and layer interactions
+```bash
+python -m pytest -m unit
+```
+
+### Run only integration tests
+
+```bash
+python -m pytest -m integration
+```
+
+### Run only end-to-end tests
+
+```bash
+python -m pytest -m e2e
+```
+
+### Run one directory directly
+
+```bash
+python -m pytest tests/unit
+python -m pytest tests/integration
+python -m pytest tests/e2e
+```
+
+The suite covers:
+
+- API happy paths, retries, invalid JSON, and unexpected payloads
+- Domain model validation and serialization
+- Service logic and interaction with persistence
 - File persistence and corrupted JSON scenarios
-- Graph generation edge cases
+- Graph generation edge cases and record normalization
 - Email delivery with mocked SMTP
-- Main orchestration logic with mocks
+- Collection loop behavior
+- Real local integration between service, file handling, and graph creation
+- End-to-end workflow success and failure paths
 
 ## HTML Test Report
 
@@ -203,6 +237,7 @@ The report includes:
 - Environment metadata
 - Embedded request JSON for API-oriented tests
 - Embedded response JSON for API/service tests
+- Links to saved API response JSON artifacts with request date/time in the link name
 - Notes attached from selected tests to make QA evidence easier to read
 
 Open the report locally in a browser after the test run:
@@ -211,6 +246,32 @@ Open the report locally in a browser after the test run:
 - macOS: open `report.html` in Finder or run `open report.html`
 - Mobile: open the file inside your terminal app or sync it to cloud storage and view it in a browser
 
+## Coverage-Oriented Commands
+
+These commands are useful for take-home assignment submission:
+
+### Terminal coverage summary
+
+```bash
+python -m pytest --cov=. --cov-report=term-missing
+```
+
+### HTML coverage report
+
+```bash
+python -m pytest --cov=. --cov-report=html
+```
+
+This generates an `htmlcov/` folder that you can open locally.
+
+### Coverage for one test layer
+
+```bash
+python -m pytest -m unit --cov=. --cov-report=term-missing
+python -m pytest -m integration --cov=. --cov-report=term-missing
+python -m pytest -m e2e --cov=. --cov-report=term-missing
+```
+
 ## Key Improvements
 
 - Replaced raw dictionaries with the `BTCPriceRecord` domain model.
@@ -218,12 +279,16 @@ Open the report locally in a browser after the test run:
 - Moved API parsing responsibility out of the API client and into the service/model layers.
 - Added explicit validation and meaningful exceptions for corrupted API data, invalid records, and file/email failures.
 - Replaced `print`-driven flow with structured logging.
-- Expanded the test suite with happy-path, edge-case, invalid-input, and orchestration coverage.
+- Built a full unit/integration/e2e test pyramid suitable for a QA automation assignment.
+- Added self-contained HTML reporting plus artifact links for API response evidence.
 
 ## Common Commands
 
 ```bash
 python main.py --duration 1 --interval 5
 python -m pytest
-python -m pytest -k api
+python -m pytest -m unit
+python -m pytest -m integration
+python -m pytest -m e2e
+python -m pytest --cov=. --cov-report=term-missing
 ```

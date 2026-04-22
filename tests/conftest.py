@@ -83,6 +83,20 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     shutil.rmtree(REPORT_ARTIFACTS_DIR, ignore_errors=True)
 
 
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    for item in items:
+        path_parts = item.path.parts
+        if "tests" not in path_parts:
+            continue
+
+        if "unit" in path_parts:
+            item.add_marker(pytest.mark.unit)
+        elif "integration" in path_parts:
+            item.add_marker(pytest.mark.integration)
+        elif "e2e" in path_parts:
+            item.add_marker(pytest.mark.e2e)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[object]):
     outcome = yield
