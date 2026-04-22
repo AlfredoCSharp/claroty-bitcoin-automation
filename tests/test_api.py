@@ -41,8 +41,14 @@ def test_get_spot_price_payload_raises_on_http_error(mock_get: Mock, caplog: pyt
         client.get_spot_price_payload()
 
     assert mock_get.call_count == 2
-    assert "BTC API attempt 1 failed: Failed to call BTC API: connection failed" in caplog.text
-    assert "Retrying BTC API request in 0 seconds" in caplog.text
+    assert any(
+        record.levelname == "ERROR" and "connection failed" in record.message
+        for record in caplog.records
+    )
+    assert any(
+        record.levelname == "WARNING" and "Retrying BTC API request in 0 seconds" in record.message
+        for record in caplog.records
+    )
 
 
 @patch("api.bitcoin_client.requests.get")
@@ -58,7 +64,7 @@ def test_get_spot_price_payload_raises_on_invalid_json(mock_get: Mock, caplog: p
     with pytest.raises(BTCClientError, match="invalid JSON"):
         client.get_spot_price_payload()
 
-    assert "BTC API returned invalid JSON" in caplog.text
+    assert any("BTC API returned invalid JSON" in record.message for record in caplog.records)
 
 
 @patch("api.bitcoin_client.requests.get")
@@ -77,7 +83,7 @@ def test_get_spot_price_payload_raises_on_unexpected_payload_type(
     with pytest.raises(BTCClientError, match="unexpected payload type"):
         client.get_spot_price_payload()
 
-    assert "BTC API returned an unexpected payload type" in caplog.text
+    assert any("unexpected payload type" in record.message for record in caplog.records)
 
 
 @patch("api.bitcoin_client.requests.get")
@@ -100,5 +106,11 @@ def test_get_spot_price_payload_retries_and_then_succeeds(
     assert payload == {"data": {"amount": "50000.12"}}
     assert mock_get.call_count == 2
     sleep.assert_called_once_with(3)
-    assert "Retrying BTC API request in 3 seconds" in caplog.text
-    assert "Received BTC API response successfully" in caplog.text
+    assert any(
+        record.levelname == "WARNING" and "Retrying BTC API request in 3 seconds" in record.message
+        for record in caplog.records
+    )
+    assert any(
+        record.levelname == "INFO" and "Received BTC API response successfully" in record.message
+        for record in caplog.records
+    )

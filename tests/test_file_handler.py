@@ -71,7 +71,12 @@ def test_load_records_raises_on_corrupted_json(
     with pytest.raises(FileHandlerError, match="invalid JSON"):
         handler.load_records()
 
-    assert f"Output file contains invalid JSON: {file_path}" in caplog.text
+    assert any(
+        record.levelname == "ERROR"
+        and "Output file contains invalid JSON" in record.message
+        and str(file_path) in record.message
+        for record in caplog.records
+    )
 
 
 def test_load_records_raises_on_invalid_record_shape(
@@ -87,7 +92,10 @@ def test_load_records_raises_on_invalid_record_shape(
     with pytest.raises(FileHandlerError, match="invalid BTC record data"):
         handler.load_records()
 
-    assert "Output JSON contains invalid BTC record data" in caplog.text
+    assert any(
+        record.levelname == "ERROR" and "Output JSON contains invalid BTC record data" in record.message
+        for record in caplog.records
+    )
 
 
 def test_save_records_rejects_non_domain_objects(temp_dir) -> None:
