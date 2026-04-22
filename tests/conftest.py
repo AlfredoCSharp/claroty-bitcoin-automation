@@ -437,6 +437,9 @@ def _should_send_results_email_for_run(config: pytest.Config) -> bool:
     if not _is_results_email_enabled(config):
         return False
 
+    if not config.invocation_params.args:
+        return True
+
     collected_types = getattr(config, "_collected_test_types", set())
     if "e2e" in collected_types:
         return True
@@ -848,6 +851,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     global _PYTEST_BTC_SUMMARY_HTML
+    terminal_reporter = session.config.pluginmanager.getplugin("terminalreporter")
 
     collector = getattr(session.config, "_pytest_btc_collector", None)
     if collector is not None:
@@ -898,6 +902,13 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         "</div>"
         "</section>"
     )
+
+    html_report_path = _get_html_report_path(session.config)
+    if terminal_reporter and html_report_path is not None:
+        terminal_reporter.write_line(
+            f"HTML report available at {html_report_path.resolve()}",
+            green=True,
+        )
 
     if _should_send_results_email_for_run(session.config):
         _send_results_email(session.config, exitstatus)

@@ -230,6 +230,24 @@ def test_results_email_trigger_returns_true_for_e2e_runs(monkeypatch: pytest.Mon
 
 
 @pytest.mark.testcase(
+    title="Pytest results email is enabled for a default full run",
+    action="Evaluate the pytest post-run email trigger for a run started with no positional pytest arguments.",
+    expected_result="The results email trigger should return true for the default `python -m pytest` invocation.",
+)
+def test_results_email_trigger_returns_true_for_default_no_args_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
+    config = SimpleNamespace(
+        option=SimpleNamespace(markexpr="", keyword=""),
+        invocation_params=SimpleNamespace(args=[]),
+        _collected_test_types={"unit", "integration"},
+        _contains_smoke_tests=False,
+        getoption=lambda name: False,
+    )
+
+    assert pytest_conftest._should_send_results_email_for_run(config) is True
+
+
+@pytest.mark.testcase(
     title="Pytest results email is disabled for unit-only runs",
     action="Evaluate the pytest post-run email trigger for a collected run that contains only unit tests.",
     expected_result="The results email trigger should return false for unit-only runs.",

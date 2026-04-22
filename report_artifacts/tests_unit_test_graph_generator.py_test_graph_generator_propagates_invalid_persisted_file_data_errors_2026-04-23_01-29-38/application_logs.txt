@@ -1,4 +1,0 @@
-INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\9f3c6ae7-afa3-4fef-b8b7-0ec2ba2d4956\bitcoin_prices.json
-INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\9f3c6ae7-afa3-4fef-b8b7-0ec2ba2d4956\bitcoin_prices.json
-ERROR    btc_app.FileHandler:file_handler.py:57 Output JSON contains invalid BTC record data: Stored record contains an invalid timestamp
-ERROR    btc_app.FileHandler:file_handler.py:57 Output JSON contains invalid BTC record data: Stored record contains an invalid timestamp
