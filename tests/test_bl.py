@@ -1,61 +1,83 @@
-from datetime import datetime
-from unittest.mock import Mock, patch
+from __future__ import annotations
 
-from bl.bitcoin_service import BTCService
+from datetime import datetime, timezone
+from unittest.mock import Mock
 
+import pytest
 
-@patch("bl.bitcoin_service.BTCClient")
-@patch("bl.bitcoin_service.FileHandler")
-def test_collect_single_record_creates_expected_record(mock_file_handler, mock_btc_client):
-    mock_client_instance = mock_btc_client.return_value
-    mock_client_instance.get_current_price.return_value = 60000.5
-
-    service = BTCService()
-    record = service.collect_single_record()
-
-    assert "timestamp" in record
-    assert "price_usd" in record
-    assert record["price_usd"] == 60000.5
-    parsed_timestamp = datetime.fromisoformat(record["timestamp"])
-    assert parsed_timestamp.tzinfo is not None
+from api.bitcoin_client import BTCClientError
+from bl.bitcoin_service import BTCService, BTCServiceError
+from models.btc_price_record import BTCPriceRecord
 
 
-@patch("bl.bitcoin_service.BTCClient")
-@patch("bl.bitcoin_service.FileHandler")
-def test_service_uses_custom_output_file(mock_file_handler, mock_btc_client):
-    BTCService(output_file="btc_prices_2026-04-21_10-30-00.json")
+def test_collect_single_record_returns_domain_object(report_payloads) -> None:
+    fixed_now = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    client = Mock()
+    client.get_spot_price_payload.return_value = {"data": {"amount": "60000.5"}}
+    file_handler = Mock()
 
-    mock_file_handler.assert_called_once_with(
-        output_file="btc_prices_2026-04-21_10-30-00.json"
+    service = BTCService(
+        client=client,
+        file_handler=file_handler,
+        now_provider=lambda: fixed_now,
     )
 
+    record = service.collect_single_record()
+    report_payloads(
+        request_json={"service_action": "collect_single_record"},
+        response_json=record.to_dict(),
+    )
 
-@patch("bl.bitcoin_service.BTCClient")
-@patch("bl.bitcoin_service.FileHandler")
-def test_save_record_appends_new_record(mock_file_handler, mock_btc_client):
-    mock_file_handler_instance = mock_file_handler.return_value
-    mock_file_handler_instance.load_records.return_value = [
-        {"timestamp": "2026-04-19T10:00:00+03:00", "price_usd": 50000.0}
-    ]
+    assert isinstance(record, BTCPriceRecord)
+    assert record.price_usd == 60000.5
+    assert record.timestamp == fixed_now
 
-    service = BTCService()
-    new_record = {"timestamp": "2026-04-19T10:01:00+03:00", "price_usd": 51000.0}
+
+def test_fetch_current_price_returns_float() -> None:
+    client = Mock()
+    client.get_spot_price_payload.return_value = {"data": {"amount": "12345.67"}}
+
+    service = BTCService(
+        client=client,
+        file_handler=Mock(),
+        now_provider=lambda: datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+    )
+
+    assert service.fetch_current_price() == 12345.67
+
+
+def test_save_record_appends_new_domain_record() -> None:
+    existing_record = BTCPriceRecord(
+        timestamp=datetime(2026, 4, 19, 10, 0, 0, tzinfo=timezone.utc),
+        price_usd=50000.0,
+    )
+    new_record = BTCPriceRecord(
+        timestamp=datetime(2026, 4, 19, 10, 1, 0, tzinfo=timezone.utc),
+        price_usd=51000.0,
+    )
+    file_handler = Mock()
+    file_handler.load_records.return_value = [existing_record]
+
+    service = BTCService(client=Mock(), file_handler=file_handler)
     service.save_record(new_record)
 
-    mock_file_handler_instance.save_records.assert_called_once()
-    saved_records = mock_file_handler_instance.save_records.call_args[0][0]
-
-    assert len(saved_records) == 2
-    assert saved_records[-1] == new_record
+    file_handler.save_records.assert_called_once()
+    saved_records = file_handler.save_records.call_args.args[0]
+    assert saved_records == [existing_record, new_record]
 
 
-@patch("bl.bitcoin_service.BTCClient")
-@patch("bl.bitcoin_service.FileHandler")
-def test_fetch_current_price_returns_client_value(mock_file_handler, mock_btc_client):
-    mock_client_instance = mock_btc_client.return_value
-    mock_client_instance.get_current_price.return_value = 12345.67
+def test_save_record_rejects_non_domain_object() -> None:
+    service = BTCService(client=Mock(), file_handler=Mock())
 
-    service = BTCService()
-    price = service.fetch_current_price()
+    with pytest.raises(TypeError, match="BTCPriceRecord"):
+        service.save_record({"timestamp": "2026-04-19T10:01:00+00:00", "price_usd": 51000.0})  # type: ignore[arg-type]
 
-    assert price == 12345.67
+
+def test_collect_single_record_wraps_client_errors() -> None:
+    client = Mock()
+    client.get_spot_price_payload.side_effect = BTCClientError("request failed")
+
+    service = BTCService(client=client, file_handler=Mock())
+
+    with pytest.raises(BTCServiceError, match="Failed to collect BTC record"):
+        service.collect_single_record()

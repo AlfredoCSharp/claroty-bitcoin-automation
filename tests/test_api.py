@@ -1,48 +1,65 @@
+from __future__ import annotations
+
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
-from api.bitcoin_client import BTCClient
+from api.bitcoin_client import BTCClient, BTCClientError
 
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_current_price_returns_float(mock_get):
+def test_get_spot_price_payload_returns_raw_json(mock_get: Mock, report_payloads) -> None:
+    response_payload = {"data": {"amount": "50000.12", "currency": "USD"}}
     mock_response = Mock()
-    mock_response.json.return_value = {
-        "data": {"amount": "50000.12"}
-    }
+    mock_response.json.return_value = response_payload
     mock_response.raise_for_status.return_value = None
     mock_get.return_value = mock_response
 
     client = BTCClient()
-    price = client.get_current_price()
+    payload = client.get_spot_price_payload()
 
-    assert isinstance(price, float)
-    assert price == 50000.12
+    report_payloads(
+        request_json={"url": client.base_url, "timeout": client.timeout_seconds},
+        response_json=payload,
+        note="Valid Coinbase payload should be returned unchanged from the API layer.",
+    )
+
+    assert payload == response_payload
+    mock_get.assert_called_once_with(client.base_url, timeout=client.timeout_seconds)
 
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_current_price_calls_correct_url(mock_get):
+def test_get_spot_price_payload_raises_on_http_error(mock_get: Mock) -> None:
+    mock_get.side_effect = requests.RequestException("connection failed")
+
+    client = BTCClient()
+
+    with pytest.raises(BTCClientError, match="Failed to call BTC API"):
+        client.get_spot_price_payload()
+
+
+@patch("api.bitcoin_client.requests.get")
+def test_get_spot_price_payload_raises_on_invalid_json(mock_get: Mock) -> None:
     mock_response = Mock()
-    mock_response.json.return_value = {
-        "data": {"amount": "50000"}
-    }
     mock_response.raise_for_status.return_value = None
+    mock_response.json.side_effect = ValueError("not json")
     mock_get.return_value = mock_response
 
     client = BTCClient()
-    client.get_current_price()
 
-    mock_get.assert_called_once_with(client.BASE_URL, timeout=10)
+    with pytest.raises(BTCClientError, match="invalid JSON"):
+        client.get_spot_price_payload()
 
 
 @patch("api.bitcoin_client.requests.get")
-def test_get_current_price_raises_on_http_error(mock_get):
+def test_get_spot_price_payload_raises_on_unexpected_payload_type(mock_get: Mock) -> None:
     mock_response = Mock()
-    mock_response.raise_for_status.side_effect = Exception("HTTP error")
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = ["unexpected"]
     mock_get.return_value = mock_response
 
     client = BTCClient()
 
-    with pytest.raises(Exception):
-        client.get_current_price()
+    with pytest.raises(BTCClientError, match="unexpected payload type"):
+        client.get_spot_price_payload()

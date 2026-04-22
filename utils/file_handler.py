@@ -1,31 +1,77 @@
+from __future__ import annotations
+
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Iterable
+
+from models.btc_price_record import BTCPriceRecord, BTCPriceRecordValidationError
+
+
+class FileHandlerError(RuntimeError):
+    """Raised when BTC data cannot be loaded from or saved to disk."""
 
 
 def build_output_filename(timestamp: datetime | None = None) -> str:
+    """Create a per-run JSON filename based on local date and time."""
+
     current_time = timestamp or datetime.now().astimezone()
     return f"btc_prices_{current_time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
 
 
 class FileHandler:
-    def __init__(self, output_file: str = "btc_prices.json") -> None:
+    """Persists and restores BTC price records from JSON files."""
+
+    def __init__(self, output_file: str | Path = "btc_prices.json") -> None:
+        if not str(output_file).strip():
+            raise ValueError("output_file must not be empty")
+
         self.output_path = Path(output_file)
 
-    def load_records(self) -> list[dict[str, Any]]:
+    def load_records(self) -> list[BTCPriceRecord]:
+        """Load all BTC records from disk, returning an empty list when no file exists."""
+
         if not self.output_path.exists():
             return []
 
-        with self.output_path.open("r", encoding="utf-8") as file:
-            return json.load(file)
+        try:
+            with self.output_path.open("r", encoding="utf-8") as file:
+                raw_data = json.load(file)
+        except json.JSONDecodeError as exc:
+            raise FileHandlerError(f"Output file contains invalid JSON: {self.output_path}") from exc
+        except OSError as exc:
+            raise FileHandlerError(f"Unable to read output file: {self.output_path}") from exc
 
-    def save_records(self, records: list[dict[str, Any]]) -> None:
-        with self.output_path.open("w", encoding="utf-8") as file:
-            json.dump(records, file, indent=4)
+        if not isinstance(raw_data, list):
+            raise FileHandlerError("Output JSON must contain a list of BTC records")
+
+        try:
+            return [BTCPriceRecord.from_dict(item) for item in raw_data]
+        except BTCPriceRecordValidationError as exc:
+            raise FileHandlerError(f"Output JSON contains invalid BTC record data: {exc}") from exc
+
+    def save_records(self, records: Iterable[BTCPriceRecord]) -> None:
+        """Persist the full record collection to disk."""
+
+        serialized_records = [self._coerce_record(record).to_dict() for record in records]
+
+        try:
+            self.output_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.output_path.open("w", encoding="utf-8") as file:
+                json.dump(serialized_records, file, indent=4)
+        except OSError as exc:
+            raise FileHandlerError(f"Unable to write output file: {self.output_path}") from exc
 
     def get_max_price(self) -> float:
+        """Return the highest BTC price stored in the output file."""
+
         records = self.load_records()
         if not records:
             return 0.0
-        return max(record["price_usd"] for record in records)
+        return max(record.price_usd for record in records)
+
+    @staticmethod
+    def _coerce_record(record: BTCPriceRecord) -> BTCPriceRecord:
+        if isinstance(record, BTCPriceRecord):
+            return record
+        raise TypeError("records must contain BTCPriceRecord instances")
