@@ -1,0 +1,4 @@
+INFO     btc_app.EmailSender:email_sender.py:111 Preparing pytest results email for receiver@example.com with 1 attachment(s)
+INFO     btc_app.EmailSender:email_sender.py:111 Preparing pytest results email for receiver@example.com with 1 attachment(s)
+INFO     btc_app.EmailSender:email_sender.py:405 Sent pytest results email to receiver@example.com
+INFO     btc_app.EmailSender:email_sender.py:405 Sent pytest results email to receiver@example.com

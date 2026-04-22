@@ -1,2 +1,0 @@
-INFO     btc_app.BTCService:bitcoin_service.py:65 Persisted BTC record to <Mock name='mock.output_path' id='1626588972768'>
-INFO     btc_app.BTCService:bitcoin_service.py:65 Persisted BTC record to <Mock name='mock.output_path' id='1626588972768'>

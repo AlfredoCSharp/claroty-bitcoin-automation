@@ -1,0 +1,6 @@
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:129 Wrote graph metadata to tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:129 Wrote graph metadata to tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:102 Generated BTC graph with 2 points at tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:102 Generated BTC graph with 2 points at tests\_tmp\81b0f1f2-e462-445a-92a9-98e611dcc29a\bitcoin_graph.png

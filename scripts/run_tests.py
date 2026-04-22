@@ -24,6 +24,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--file", help="Run a specific test file from the project root.")
     parser.add_argument("--function", help="Run a specific test function within the selected file.")
     parser.add_argument("--keyword", help="Run tests matching a pytest -k expression.")
+    parser.add_argument(
+        "--live-assignment-test",
+        action="store_true",
+        help="Run the configurable live Coinbase collection workflow test that persists samples, generates a graph, and validates the rich email report.",
+    )
     parser.add_argument("--coverage", action="store_true", help="Generate terminal and HTML coverage reports.")
     parser.add_argument(
         "--use-mock-data",
@@ -40,6 +45,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-iterations", type=int, default=5, help="Iteration count for configurable tests.")
     parser.add_argument("--test-duration-seconds", type=float, default=0.0, help="Optional duration budget for configurable tests.")
     parser.add_argument("--test-sleep-interval", type=float, default=0.0, help="Optional sleep interval for configurable tests.")
+    parser.add_argument("--live-workflow-duration-seconds", type=float, default=3600.0, help="Duration for the live assignment workflow test in seconds.")
+    parser.add_argument("--live-workflow-interval-seconds", type=float, default=60.0, help="Collection interval for the live assignment workflow test in seconds.")
     parser.add_argument("pytest_args", nargs="*", help="Additional raw pytest arguments.")
     return parser
 
@@ -84,12 +91,22 @@ def build_pytest_command(args: argparse.Namespace, run_dir: Path | None) -> list
         command.append(node)
     elif args.function:
         raise SystemExit("--function requires --file")
+    elif args.live_assignment_test:
+        command.append(
+            "tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email"
+        )
 
     if args.keyword:
         command.extend(["-k", args.keyword])
 
     if args.mock_data_only:
         command.extend(["-m", "mock_data"])
+
+    if args.live_assignment_test:
+        command.extend([
+            "--live-workflow-duration-seconds", str(args.live_workflow_duration_seconds),
+            "--live-workflow-interval-seconds", str(args.live_workflow_interval_seconds),
+        ])
 
     command.extend(args.pytest_args)
     return command

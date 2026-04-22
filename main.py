@@ -16,33 +16,70 @@ from utils.logger import configure_logging, get_logger
 from utils.run_summary import write_run_summary
 
 
+def _convert_time_value_to_seconds(*, value: float, unit: str, option_name: str) -> float:
+    if value <= 0:
+        raise ValueError(f"{option_name} must be greater than zero")
+
+    multipliers = {
+        "seconds": 1,
+        "minutes": 60,
+        "hours": 3600,
+        "days": 86400,
+    }
+    if unit not in multipliers:
+        raise ValueError(f"Unsupported {option_name} unit: {unit}")
+    return value * multipliers[unit]
+
+
 def build_argument_parser() -> argparse.ArgumentParser:
     """Create the CLI parser used by the main entry point."""
 
     parser = argparse.ArgumentParser(description="Bitcoin price collector")
-    parser.add_argument("--duration", type=int, default=60, help="Duration in minutes")
-    parser.add_argument("--interval", type=int, default=60, help="Interval in seconds")
+    parser.add_argument("--duration", type=float, default=60, help="Collection duration value.")
+    parser.add_argument(
+        "--duration-unit",
+        choices=("seconds", "minutes", "hours", "days"),
+        default="minutes",
+        help="Time unit for --duration.",
+    )
+    parser.add_argument("--interval", type=float, default=60, help="Collection interval value.")
+    parser.add_argument(
+        "--interval-unit",
+        choices=("seconds", "minutes", "hours", "days"),
+        default="seconds",
+        help="Time unit for --interval.",
+    )
     return parser
 
 
 def run_collection(
     *,
     service: BTCService,
-    duration_minutes: int,
-    interval_seconds: int,
+    duration_minutes: float | None = None,
+    duration_seconds: float | None = None,
+    interval_seconds: float = 60,
     logger: logging.Logger,
-    sleep_func: Callable[[int], None] = time.sleep,
+    sleep_func: Callable[[float], None] = time.sleep,
     now_provider: Callable[[], datetime] | None = None,
 ) -> list[BTCPriceRecord]:
     """Collect BTC records for the requested duration."""
 
-    if duration_minutes <= 0:
+    effective_duration_seconds = (
+        duration_seconds
+        if duration_seconds is not None
+        else (duration_minutes * 60 if duration_minutes is not None else None)
+    )
+    if effective_duration_seconds is None:
+        raise ValueError("Either duration_minutes or duration_seconds must be provided")
+    if effective_duration_seconds <= 0:
+        if duration_seconds is not None:
+            raise ValueError("duration_seconds must be greater than zero")
         raise ValueError("duration_minutes must be greater than zero")
     if interval_seconds < 0:
         raise ValueError("interval_seconds must be zero or greater")
 
     current_time = now_provider or (lambda: datetime.now().astimezone())
-    end_time = current_time() + timedelta(minutes=duration_minutes)
+    end_time = current_time() + timedelta(seconds=effective_duration_seconds)
     collected_records: list[BTCPriceRecord] = []
 
     while current_time() < end_time:
@@ -65,6 +102,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logger = get_logger("main")
     started_at = datetime.now().astimezone()
+    duration_seconds = _convert_time_value_to_seconds(
+        value=args.duration,
+        unit=args.duration_unit,
+        option_name="duration",
+    )
+    interval_seconds = _convert_time_value_to_seconds(
+        value=args.interval,
+        unit=args.interval_unit,
+        option_name="interval",
+    ) if args.interval > 0 else 0.0
 
     output_file = build_output_filename()
     file_handler = FileHandler(output_file=output_file)
@@ -83,8 +130,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         records = run_collection(
             service=service,
-            duration_minutes=args.duration,
-            interval_seconds=args.interval,
+            duration_seconds=duration_seconds,
+            interval_seconds=interval_seconds,
             logger=logger,
         )
         records_collected = len(records)
@@ -127,8 +174,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             status="failed",
             started_at=started_at,
             finished_at=datetime.now().astimezone(),
-            duration_minutes=args.duration,
-            interval_seconds=args.interval,
+            duration_seconds=duration_seconds,
+            interval_seconds=interval_seconds,
             records_collected=records_collected,
             graph_path=graph_path,
             graph_metadata_path=graph_metadata_path,
@@ -143,8 +190,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         status="passed",
         started_at=started_at,
         finished_at=datetime.now().astimezone(),
-        duration_minutes=args.duration,
-        interval_seconds=args.interval,
+        duration_seconds=duration_seconds,
+        interval_seconds=interval_seconds,
         records_collected=records_collected,
         graph_path=graph_path,
         graph_metadata_path=graph_metadata_path,

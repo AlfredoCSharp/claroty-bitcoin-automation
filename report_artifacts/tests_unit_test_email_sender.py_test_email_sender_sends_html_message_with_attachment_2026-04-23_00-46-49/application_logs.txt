@@ -1,0 +1,4 @@
+INFO     btc_app.EmailSender:email_sender.py:74 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\ea8f8f05-d80b-4358-8a24-be9912efb126\graph.png
+INFO     btc_app.EmailSender:email_sender.py:74 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\ea8f8f05-d80b-4358-8a24-be9912efb126\graph.png
+INFO     btc_app.EmailSender:email_sender.py:405 Sent email report to receiver@example.com
+INFO     btc_app.EmailSender:email_sender.py:405 Sent email report to receiver@example.com

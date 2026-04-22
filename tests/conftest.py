@@ -6,14 +6,20 @@ import os
 import re
 import shutil
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
+from threading import Event, Thread
 from typing import Any
 
 import pytest
 
 from api.bitcoin_client import BTCClient, BTCClientError
+from bl.bitcoin_service import BTCService, BTCServiceError
+from models.btc_price_record import BTCPriceRecord
+from utils.email_sender import EmailConfigurationError, EmailDeliveryError, EmailSender
+from utils.file_handler import FileHandler
+from utils.graph_generator import GraphGenerator
 from utils.logger import APP_LOGGER_NAME
 
 
@@ -21,12 +27,86 @@ REPORT_ARTIFACTS_DIR = Path("report_artifacts")
 TYPE_ORDER = {
     "unit": 0,
     "integration": 1,
-    "e2e": 2,
-    "stress": 3,
-    "mock_data": 4,
-    "unclassified": 5,
+    "smoke": 2,
+    "e2e": 3,
+    "stress": 4,
+    "manual": 5,
+    "mock_data": 6,
+    "unclassified": 7,
 }
 _CURRENT_TERMINAL_SECTION: str | None = None
+_PYTEST_BTC_SUMMARY_HTML = ""
+DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS = 60.0
+
+
+class PytestBTCSessionCollector:
+    """Collect BTC prices in the background for the full pytest session."""
+
+    def __init__(self, *, output_dir: Path, interval_seconds: float) -> None:
+        self.output_dir = output_dir
+        self.interval_seconds = max(1.0, float(interval_seconds))
+        self.output_file = self.output_dir / "pytest_btc_prices.json"
+        self.graph_path = self.output_dir / "pytest_btc_graph.png"
+        self.file_handler = FileHandler(output_file=self.output_file)
+        self.service = BTCService(
+            client=BTCClient(timeout_seconds=5, max_retries=1, retry_delay_seconds=0),
+            file_handler=self.file_handler,
+        )
+        self.stop_event = Event()
+        self._thread: Thread | None = None
+        self.errors: list[str] = []
+
+    def start(self) -> None:
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self._capture_sample()
+        self._thread = Thread(target=self._run, name="pytest-btc-session-collector", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self.stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=max(5.0, self.interval_seconds + 2.0))
+
+    def build_artifacts(self) -> dict[str, Any]:
+        records = self.file_handler.load_records()
+        if not records:
+            return {
+                "records_collected": 0,
+                "output_file": str(self.output_file),
+                "graph_path": None,
+                "graph_metadata_path": None,
+                "max_price": None,
+                "max_price_timestamp": None,
+                "error": self.errors[-1] if self.errors else None,
+            }
+
+        graph_generator = GraphGenerator(
+            input_file=self.output_file,
+            output_file=self.graph_path,
+            file_handler=self.file_handler,
+        )
+        generated_graph_path = graph_generator.generate_graph()
+        max_record = max(records, key=lambda record: record.price_usd)
+        return {
+            "records_collected": len(records),
+            "output_file": str(self.output_file),
+            "graph_path": generated_graph_path,
+            "graph_metadata_path": str(graph_generator.metadata_output_path),
+            "max_price": max_record.price_usd,
+            "max_price_timestamp": max_record.timestamp.isoformat(timespec="seconds"),
+            "error": self.errors[-1] if self.errors else None,
+        }
+
+    def _run(self) -> None:
+        while not self.stop_event.wait(self.interval_seconds):
+            self._capture_sample()
+
+    def _capture_sample(self) -> None:
+        try:
+            record = self.service.collect_single_record()
+            self.service.save_record(record)
+        except (BTCClientError, BTCServiceError, OSError, ValueError) as exc:
+            self.errors.append(str(exc))
 
 
 def test_case(
@@ -54,6 +134,13 @@ def _get_report_artifacts_dir() -> Path:
     if run_dir:
         return run_dir / "report_artifacts"
     return REPORT_ARTIFACTS_DIR
+
+
+def _get_results_email_dir() -> Path:
+    run_dir = _get_test_run_dir()
+    if run_dir:
+        return run_dir
+    return Path(".")
 
 
 def _format_json(value: Any) -> str:
@@ -243,6 +330,10 @@ def _infer_actions(item: pytest.Item) -> str:
         return f"Run isolated unit scenario for `{item.nodeid}` with mocked or dummy dependencies."
     if item.get_closest_marker("integration"):
         return f"Run local integration scenario for `{item.nodeid}` using real component collaboration and local files."
+    if item.get_closest_marker("smoke"):
+        return f"Run a short high-signal smoke scenario for `{item.nodeid}` using the most important workflow steps."
+    if item.get_closest_marker("manual"):
+        return f"Run explicit manual scenario for `{item.nodeid}` with production-like external integrations."
     if item.get_closest_marker("e2e"):
         return f"Run end-to-end workflow for `{item.nodeid}` through `main(argv=...)` while mocking only external boundaries."
     if item.get_closest_marker("stress"):
@@ -262,6 +353,10 @@ def _infer_expected_result(item: pytest.Item) -> str:
         return "The unit under test should return the expected result or raise the expected exception, and all assertions should pass."
     if item.get_closest_marker("integration"):
         return "The connected local components should interact correctly and produce the expected local artifacts or persisted data."
+    if item.get_closest_marker("smoke"):
+        return "The critical happy path should complete quickly with the expected high-level artifacts and assertions."
+    if item.get_closest_marker("manual"):
+        return "The explicit manual workflow should complete only when the required real-world configuration is available."
     if item.get_closest_marker("e2e"):
         return "The end-to-end workflow should complete the expected path with correct side effects, generated files, and mocked external interactions."
     if item.get_closest_marker("stress"):
@@ -297,10 +392,14 @@ def _infer_test_type(item: pytest.Item) -> str:
         return "unit"
     if item.get_closest_marker("integration"):
         return "integration"
+    if item.get_closest_marker("smoke"):
+        return "smoke"
     if item.get_closest_marker("e2e"):
         return "e2e"
     if item.get_closest_marker("stress"):
         return "stress"
+    if item.get_closest_marker("manual"):
+        return "manual"
     if item.get_closest_marker("mock_data"):
         return "mock_data"
     return "unclassified"
@@ -321,12 +420,232 @@ def _results_table_html(label: str, value: str) -> str:
     )
 
 
+def _is_results_email_enabled(config: pytest.Config) -> bool:
+    if config.getoption("--disable-results-email"):
+        return False
+    return os.getenv("DISABLE_TEST_RESULTS_EMAIL", "").strip().lower() not in {"1", "true", "yes"}
+
+
+def _should_send_results_email_for_run(config: pytest.Config) -> bool:
+    if not _is_results_email_enabled(config):
+        return False
+
+    collected_types = getattr(config, "_collected_test_types", set())
+    if "e2e" in collected_types:
+        return True
+
+    if getattr(config, "_contains_smoke_tests", False):
+        return True
+
+    markexpr = str(getattr(config.option, "markexpr", "") or "").lower()
+    keyword = str(getattr(config.option, "keyword", "") or "").lower()
+    if "smoke" in markexpr or "smoke" in keyword:
+        return True
+
+    for arg in config.invocation_params.args:
+        if "smoke" in str(arg).lower():
+            return True
+
+    return False
+
+
+def _manual_tests_are_explicitly_requested(config: pytest.Config) -> bool:
+    if config.getoption("--run-manual"):
+        return True
+
+    markexpr = str(getattr(config.option, "markexpr", "") or "").lower()
+    keyword = str(getattr(config.option, "keyword", "") or "").lower()
+    if "manual" in markexpr or "manual" in keyword:
+        return True
+
+    for arg in config.invocation_params.args:
+        lowered_arg = str(arg).lower()
+        if "manual" in lowered_arg or "test_e2e_manual" in lowered_arg:
+            return True
+
+    return False
+
+
+def _should_start_pytest_session_collector(config: pytest.Config) -> bool:
+    if not _is_results_email_enabled(config):
+        return False
+
+    if not all(
+        os.getenv(name)
+        for name in ("EMAIL_SENDER", "EMAIL_PASSWORD", "EMAIL_RECEIVER", "SMTP_SERVER", "SMTP_PORT")
+    ):
+        return False
+
+    if not config.invocation_params.args:
+        return True
+
+    markexpr = str(getattr(config.option, "markexpr", "") or "").lower()
+    keyword = str(getattr(config.option, "keyword", "") or "").lower()
+    if "e2e" in markexpr or "smoke" in markexpr or "e2e" in keyword or "smoke" in keyword:
+        return True
+
+    for arg in config.invocation_params.args:
+        lowered_arg = str(arg).lower()
+        if "e2e" in lowered_arg or "smoke" in lowered_arg:
+            return True
+
+    return False
+
+
+def _collect_terminal_stats(config: pytest.Config) -> dict[str, int]:
+    terminal_reporter = config.pluginmanager.getplugin("terminalreporter")
+    if terminal_reporter is None:
+        return {}
+
+    stats: dict[str, int] = {}
+    for key in ("passed", "failed", "skipped", "error", "xfailed", "xpassed", "deselected"):
+        reports = terminal_reporter.stats.get(key, [])
+        if reports:
+            stats[key] = len(reports)
+    return stats
+
+
+def _build_test_results_summary(config: pytest.Config, exitstatus: int) -> dict[str, Any]:
+    started_at = getattr(config, "_pytest_started_at", datetime.now().astimezone())
+    finished_at = datetime.now().astimezone()
+    stats = _collect_terminal_stats(config)
+    total_executed = sum(stats.get(key, 0) for key in ("passed", "failed", "skipped", "error", "xfailed", "xpassed"))
+    summary = {
+        "exitstatus": exitstatus,
+        "started_at": started_at.isoformat(timespec="seconds"),
+        "finished_at": finished_at.isoformat(timespec="seconds"),
+        "duration_seconds": round((finished_at - started_at).total_seconds(), 2),
+        "total_executed": total_executed,
+        "passed": stats.get("passed", 0),
+        "failed": stats.get("failed", 0),
+        "errors": stats.get("error", 0),
+        "skipped": stats.get("skipped", 0),
+        "xfailed": stats.get("xfailed", 0),
+        "xpassed": stats.get("xpassed", 0),
+        "deselected": stats.get("deselected", 0),
+        "command": " ".join(str(arg) for arg in config.invocation_params.args),
+    }
+    return summary
+
+
+def _write_test_results_summary_artifact(config: pytest.Config, summary: dict[str, Any]) -> Path:
+    output_dir = _get_results_email_dir()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = output_dir / "pytest_results_summary.json"
+    summary_path.write_text(json.dumps(summary, indent=4), encoding="utf-8")
+    return summary_path
+
+
+def _get_pytest_btc_collection_interval_seconds() -> float:
+    raw_value = os.getenv("PYTEST_BTC_COLLECTION_INTERVAL_SECONDS", "").strip()
+    if not raw_value:
+        return DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS
+
+    try:
+        return max(1.0, float(raw_value))
+    except ValueError:
+        return DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS
+
+
+def _format_max_btc_price(max_price: Any) -> str:
+    if isinstance(max_price, (int, float)):
+        return f"${float(max_price):,.2f}"
+    return "Not available"
+
+
+def _format_duration_for_email(duration_seconds: float) -> str:
+    total_seconds = int(round(duration_seconds))
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+
+    parts: list[str] = []
+    if hours:
+        parts.append(f"{hours}h")
+    if minutes or hours:
+        parts.append(f"{minutes}m")
+    parts.append(f"{seconds}s")
+    return " ".join(parts)
+
+
+def _get_html_report_path(config: pytest.Config) -> Path | None:
+    html_path = getattr(config.option, "htmlpath", None)
+    if html_path:
+        return Path(html_path)
+
+    candidate = _get_results_email_dir() / "report.html"
+    if candidate.exists():
+        return candidate
+    return None
+
+
+def _get_log_file_path(config: pytest.Config) -> Path | None:
+    log_file = config.getini("log_file")
+    if not log_file:
+        return None
+
+    candidate = Path(log_file)
+    if not candidate.is_absolute():
+        candidate = Path(config.rootpath) / candidate
+    return candidate
+
+
+def _send_results_email(config: pytest.Config, exitstatus: int) -> None:
+    terminal_reporter = config.pluginmanager.getplugin("terminalreporter")
+    summary = _build_test_results_summary(config, exitstatus)
+    summary_path = _write_test_results_summary_artifact(config, summary)
+    btc_artifacts = getattr(config, "_pytest_btc_artifacts", {}) or {}
+    graph_path = btc_artifacts.get("graph_path")
+    if not graph_path or not Path(graph_path).exists():
+        if terminal_reporter:
+            terminal_reporter.write_line("Results email not sent: BTC graph was not generated for this run.", yellow=True)
+        return
+
+    attachments = [Path(graph_path)]
+
+    subject_status = "PASSED" if exitstatus == 0 else "FAILED"
+    subject = f"Pytest Results {subject_status} - {summary['finished_at']}"
+    max_price_timestamp = str(btc_artifacts.get("max_price_timestamp") or "Not available")
+    duration_display = _format_duration_for_email(float(summary["duration_seconds"]))
+    body = (
+        f"Pytest finished with status {subject_status}.\n"
+        f"Test run duration: {duration_display}.\n"
+        f"Maximum BTC price during test run: {_format_max_btc_price(btc_artifacts.get('max_price'))}.\n"
+        f"Maximum BTC price recorded at: {max_price_timestamp}.\n"
+        f"Attached file: {Path(graph_path).name}."
+    )
+
+    try:
+        EmailSender().send_test_results_email(
+            subject=subject,
+            body=body,
+            attachment_paths=[str(path) for path in attachments],
+        )
+    except EmailConfigurationError as exc:
+        if terminal_reporter:
+            terminal_reporter.write_line(f"Results email not sent: {exc}", yellow=True)
+    except EmailDeliveryError as exc:
+        if terminal_reporter:
+            terminal_reporter.write_line(f"Results email failed: {exc}", red=True)
+    else:
+        if terminal_reporter:
+            terminal_reporter.write_line(
+                f"Results email sent to {os.getenv('EMAIL_RECEIVER', 'configured recipient')}",
+                green=True,
+            )
+
+
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--run-stress",
         action="store_true",
         default=os.getenv("RUN_STRESS_TESTS", "").strip().lower() in {"1", "true", "yes"},
         help="Run tests marked as stress.",
+    )
+    parser.addoption(
+        "--run-manual",
+        action="store_true",
+        default=os.getenv("RUN_MANUAL_TESTS", "").strip().lower() in {"1", "true", "yes"},
+        help="Run tests marked as manual even when they are not explicitly selected by marker expression.",
     )
     parser.addoption(
         "--include-mock-data",
@@ -351,6 +670,24 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store",
         default=os.getenv("TEST_SLEEP_INTERVAL", "0"),
         help="Optional sleep interval in seconds for configurable tests.",
+    )
+    parser.addoption(
+        "--disable-results-email",
+        action="store_true",
+        default=False,
+        help="Disable the post-run pytest results email even when SMTP settings are configured.",
+    )
+    parser.addoption(
+        "--live-workflow-duration-seconds",
+        action="store",
+        default=os.getenv("LIVE_WORKFLOW_DURATION_SECONDS", "3600"),
+        help="Duration in seconds for the configurable live workflow E2E test.",
+    )
+    parser.addoption(
+        "--live-workflow-interval-seconds",
+        action="store",
+        default=os.getenv("LIVE_WORKFLOW_INTERVAL_SECONDS", "60"),
+        help="Collection interval in seconds for the configurable live workflow E2E test.",
     )
 
 
@@ -382,6 +719,16 @@ def test_sleep_interval(pytestconfig: pytest.Config) -> float:
     return float(pytestconfig.getoption("--test-sleep-interval"))
 
 
+@pytest.fixture
+def live_workflow_duration_seconds(pytestconfig: pytest.Config) -> float:
+    return float(pytestconfig.getoption("--live-workflow-duration-seconds"))
+
+
+@pytest.fixture
+def live_workflow_interval_seconds(pytestconfig: pytest.Config) -> float:
+    return float(pytestconfig.getoption("--live-workflow-interval-seconds"))
+
+
 @pytest.fixture(scope="session")
 def live_btc_payload() -> dict[str, Any]:
     client = BTCClient(max_retries=2, retry_delay_seconds=1)
@@ -394,6 +741,33 @@ def live_btc_payload() -> dict[str, Any]:
         pytest.skip("Live Coinbase API returned a non-dictionary payload.")
 
     return payload
+
+
+@pytest.fixture
+def sample_coinbase_payload() -> dict[str, Any]:
+    return {
+        "data": {
+            "base": "BTC",
+            "currency": "USD",
+            "amount": "50000.12",
+        }
+    }
+
+
+@pytest.fixture
+def sample_btc_record() -> BTCPriceRecord:
+    return BTCPriceRecord(
+        timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        price_usd=50000.12,
+    )
+
+
+@pytest.fixture
+def email_configuration_present() -> bool:
+    return all(
+        os.getenv(name)
+        for name in ("EMAIL_SENDER", "EMAIL_PASSWORD", "EMAIL_RECEIVER", "SMTP_SERVER", "SMTP_PORT")
+    )
 
 
 @pytest.fixture
@@ -451,10 +825,82 @@ def capture_app_logs_for_report(request: pytest.FixtureRequest, caplog: pytest.L
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
+    global _PYTEST_BTC_SUMMARY_HTML
+
+    session.config._pytest_started_at = datetime.now().astimezone()
+    _PYTEST_BTC_SUMMARY_HTML = ""
     shutil.rmtree(_get_report_artifacts_dir(), ignore_errors=True)
+    if _should_start_pytest_session_collector(session.config):
+        collector = PytestBTCSessionCollector(
+            output_dir=_get_results_email_dir(),
+            interval_seconds=_get_pytest_btc_collection_interval_seconds(),
+        )
+        session.config._pytest_btc_collector = collector
+        collector.start()
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    global _PYTEST_BTC_SUMMARY_HTML
+
+    collector = getattr(session.config, "_pytest_btc_collector", None)
+    if collector is not None:
+        collector.stop()
+        session.config._pytest_btc_artifacts = collector.build_artifacts()
+
+    summary = _build_test_results_summary(session.config, exitstatus)
+    btc_artifacts = getattr(session.config, "_pytest_btc_artifacts", {}) or {}
+    max_price_display = _format_max_btc_price(btc_artifacts.get("max_price"))
+    samples_display = str(btc_artifacts.get("records_collected", 0))
+    peak_time = str(btc_artifacts.get("max_price_timestamp") or "Not available")
+    graph_path = btc_artifacts.get("graph_path")
+    graph_html = "<p class='btc-run-card__note'>No graph was generated for this pytest run.</p>"
+    if graph_path and Path(graph_path).exists():
+        import base64
+
+        encoded_graph = base64.b64encode(Path(graph_path).read_bytes()).decode("ascii")
+        graph_html = (
+            "<div class='btc-run-card__graph'>"
+            "<div class='btc-run-card__graph-label'>Bitcoin Price Graph</div>"
+            f"<img src='data:image/png;base64,{encoded_graph}' alt='Bitcoin price graph for pytest session'>"
+            "</div>"
+        )
+
+    warning_html = ""
+    if btc_artifacts.get("error"):
+        warning_html = (
+            f"<p class='btc-run-card__note'>Collection warning: "
+            f"{escape(str(btc_artifacts['error']))}</p>"
+        )
+
+    _PYTEST_BTC_SUMMARY_HTML = (
+        "<section class='btc-run-card'>"
+        "<div class='btc-run-card__content'>"
+        "<div class='btc-run-card__stats'>"
+        "<div class='btc-run-card__eyebrow'>Pytest BTC Session Window</div>"
+        "<h2>Bitcoin prices captured while tests were running</h2>"
+        f"<p class='btc-run-card__copy'>Run window: {escape(summary['started_at'])} to {escape(summary['finished_at'])}.</p>"
+        "<div class='btc-run-card__stat-grid'>"
+        f"<div class='btc-run-card__stat'><span>Max BTC price</span><strong>{escape(max_price_display)}</strong></div>"
+        f"<div class='btc-run-card__stat'><span>Samples collected</span><strong>{escape(samples_display)}</strong></div>"
+        f"<div class='btc-run-card__stat'><span>Peak recorded at</span><strong>{escape(peak_time)}</strong></div>"
+        f"<div class='btc-run-card__stat'><span>Duration</span><strong>{escape(str(summary['duration_seconds']))} seconds</strong></div>"
+        "</div>"
+        f"{warning_html}"
+        "</div>"
+        f"{graph_html}"
+        "</div>"
+        "</section>"
+    )
+
+    if _should_send_results_email_for_run(session.config):
+        _send_results_email(session.config, exitstatus)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    collected_types: set[str] = set()
+    contains_smoke_tests = False
+    manual_requested = _manual_tests_are_explicitly_requested(config)
+
     for item in items:
         path_parts = item.path.parts
         if "tests" not in path_parts:
@@ -469,8 +915,29 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         elif "stress" in path_parts:
             item.add_marker(pytest.mark.stress)
 
+        lowered_nodeid = item.nodeid.lower()
+        if "smoke" in lowered_nodeid:
+            item.add_marker(pytest.mark.smoke)
+        if "e2e_manual" in lowered_nodeid:
+            item.add_marker(pytest.mark.manual)
+
+        inferred_type = _infer_test_type(item)
+        if inferred_type != "unclassified":
+            collected_types.add(inferred_type)
+        if item.get_closest_marker("smoke") or "smoke" in lowered_nodeid:
+            contains_smoke_tests = True
+
         if item.get_closest_marker("stress") and not config.getoption("--run-stress"):
             item.add_marker(pytest.mark.skip(reason="stress tests require --run-stress"))
+        if item.get_closest_marker("manual") and not manual_requested:
+            item.add_marker(
+                pytest.mark.skip(
+                    reason="manual tests run only when explicitly selected with -m manual, a manual test path, or --run-manual"
+                )
+            )
+
+    config._collected_test_types = collected_types
+    config._contains_smoke_tests = contains_smoke_tests
 
     items.sort(
         key=lambda item: (
@@ -565,6 +1032,80 @@ def pytest_html_results_summary(prefix: list[Any], summary: list[Any], postfix: 
               #title {
                 font-size: 32px;
                 margin-bottom: 8px;
+              }
+              .btc-run-card {
+                margin: 16px 0 28px;
+                padding: 24px;
+                border-radius: 22px;
+                background: linear-gradient(135deg, rgba(17,24,39,0.96), rgba(29,36,48,0.96));
+                border: 1px solid var(--line);
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+              }
+              .btc-run-card__content {
+                display: flex;
+                gap: 20px;
+                align-items: stretch;
+                flex-wrap: wrap;
+              }
+              .btc-run-card__stats {
+                flex: 1 1 240px;
+                min-width: 240px;
+              }
+              .btc-run-card__eyebrow,
+              .btc-run-card__graph-label {
+                font-size: 12px;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: var(--accent);
+                margin-bottom: 10px;
+                font-weight: 700;
+              }
+              .btc-run-card h2 {
+                margin: 0 0 10px;
+                font-size: 28px;
+              }
+              .btc-run-card__copy,
+              .btc-run-card__note {
+                color: var(--muted);
+                line-height: 1.7;
+              }
+              .btc-run-card__stat-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                gap: 14px;
+                margin-top: 18px;
+              }
+              .btc-run-card__stat {
+                padding: 16px;
+                border-radius: 18px;
+                border: 1px solid var(--line);
+                background: rgba(38, 44, 52, 0.7);
+              }
+              .btc-run-card__stat span {
+                display: block;
+                color: var(--muted);
+                font-size: 13px;
+                margin-bottom: 8px;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+              }
+              .btc-run-card__stat strong {
+                font-size: 24px;
+                color: #ffffff;
+              }
+              .btc-run-card__graph {
+                flex: 2 1 420px;
+                min-width: 320px;
+                padding: 18px;
+                border-radius: 20px;
+                border: 1px solid var(--line);
+                background: rgba(17, 24, 39, 0.82);
+              }
+              .btc-run-card__graph img {
+                display: block;
+                width: 100%;
+                border-radius: 16px;
+                border: 1px solid var(--line);
               }
               #environment, #results-table {
                 width: 100%;
@@ -674,6 +1215,7 @@ def pytest_html_results_summary(prefix: list[Any], summary: list[Any], postfix: 
               <p style="margin:0; color:#a6b0bd; font-size:15px; line-height:1.7;">Dark-mode execution report with clearer test names, explicit expected and actual results, and quick links to issue bundles for assignment-friendly evidence.</p>
             </section>
             """,
+            _PYTEST_BTC_SUMMARY_HTML,
         ]
     )
 

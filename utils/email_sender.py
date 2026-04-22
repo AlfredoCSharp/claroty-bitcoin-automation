@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 import os
 import smtplib
 from email.message import EmailMessage
@@ -43,6 +44,7 @@ class EmailSender:
         smtp_server: str | None = None,
         smtp_port: int | str | None = None,
         smtp_factory: Callable[..., smtplib.SMTP] = smtplib.SMTP,
+        smtp_timeout_seconds: int = 15,
         logger: logging.Logger | None = None,
     ) -> None:
         self.sender = sender or os.getenv("EMAIL_SENDER")
@@ -52,6 +54,7 @@ class EmailSender:
         port_value = smtp_port if smtp_port is not None else os.getenv("SMTP_PORT")
         self.smtp_port = self._parse_port(port_value)
         self.smtp_factory = smtp_factory
+        self.smtp_timeout_seconds = smtp_timeout_seconds
         self.logger = logger or get_logger(self.__class__.__name__)
 
     def send_email(
@@ -66,15 +69,10 @@ class EmailSender:
         """Send an email with the graph attachment."""
 
         self._validate_configuration()
-        if not subject.strip():
-            raise ValueError("subject must not be empty")
-        if not body.strip():
-            raise ValueError("body must not be empty")
-
         attachment = Path(attachment_path)
-        if not attachment.exists():
-            raise FileNotFoundError(f"Attachment file does not exist: {attachment}")
+        self._validate_message_inputs(subject=subject, body=body, attachment_paths=[attachment])
         self.logger.info("Preparing BTC report email for %s with attachment %s", self.receiver, attachment)
+        inline_image_cid = "btc-graph-inline"
 
         message = EmailMessage()
         message["Subject"] = subject
@@ -88,28 +86,44 @@ class EmailSender:
                 attachment_name=attachment.name,
                 summary_details=summary_details,
                 assignment_items=assignment_items,
+                inline_image_cid=inline_image_cid,
             ),
             subtype="html",
         )
+        self._attach_inline_related_image(message=message, attachment_path=attachment, content_id=inline_image_cid)
+        self._attach_file(message, attachment)
+        self._deliver_message(message=message, failure_context="email report")
 
-        with attachment.open("rb") as file:
-            message.add_attachment(
-                file.read(),
-                maintype="image",
-                subtype="png",
-                filename=attachment.name,
-            )
+    def send_test_results_email(
+        self,
+        *,
+        subject: str,
+        body: str,
+        attachment_paths: list[str | Path],
+        summary_details: dict[str, str] | None = None,
+        inline_image_path: str | Path | None = None,
+    ) -> None:
+        """Send an email that summarizes a pytest execution and includes result artifacts."""
 
-        try:
-            with self.smtp_factory(self.smtp_server, self.smtp_port) as server:
-                server.starttls()
-                server.login(self.sender, self.password)
-                server.send_message(message)
-        except (OSError, smtplib.SMTPException) as exc:
-            self.logger.error("Failed to send BTC report email: %s", exc)
-            raise EmailDeliveryError(f"Failed to send email report: {exc}") from exc
+        self._validate_configuration()
+        attachments = [Path(path) for path in attachment_paths]
+        self._validate_message_inputs(subject=subject, body=body, attachment_paths=attachments)
+        self.logger.info(
+            "Preparing pytest results email for %s with %s attachment(s)",
+            self.receiver,
+            len(attachments),
+        )
 
-        self.logger.info("Sent BTC report email to %s", self.receiver)
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = self.sender
+        message["To"] = self.receiver
+        message.set_content(body)
+
+        for attachment in attachments:
+            self._attach_file(message, attachment)
+
+        self._deliver_message(message=message, failure_context="pytest results email")
 
     @staticmethod
     def _build_html_body(
@@ -119,6 +133,7 @@ class EmailSender:
         attachment_name: str,
         summary_details: dict[str, str] | None,
         assignment_items: list[str] | None,
+        inline_image_cid: str | None = None,
     ) -> str:
         detail_cards = ""
         if summary_details:
@@ -143,6 +158,17 @@ class EmailSender:
             for paragraph in body.splitlines()
             if paragraph.strip()
         )
+        max_price_value = (
+            summary_details.get("Max BTC price")
+            if summary_details and "Max BTC price" in summary_details
+            else "Not available"
+        )
+        graph_panel = (
+            f"<img src='cid:{escape(inline_image_cid)}' alt='Bitcoin Price Index graph' "
+            "style='display:block; width:100%; max-width:100%; border-radius:18px; border:1px solid #3b424d;'>"
+            if inline_image_cid
+            else f"<div style='padding:28px; color:#b7c0cc;'>Attached graph: {escape(attachment_name)}</div>"
+        )
 
         return f"""\
 <!DOCTYPE html>
@@ -164,6 +190,17 @@ class EmailSender:
           <div style="margin-bottom:24px; color:#d8dee8; font-size:15px; line-height:1.7;">
             {body_paragraphs}
           </div>
+          <div style="display:flex; gap:20px; align-items:stretch; flex-wrap:wrap; margin-bottom:24px;">
+            <div style="flex:1 1 220px; min-width:220px; padding:24px; border-radius:22px; background:#111827; border:1px solid #3b424d;">
+              <div style="font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:#8ea1b5; margin-bottom:12px;">Max Bitcoin Price</div>
+              <div style="font-size:34px; line-height:1.1; color:#ffffff; font-weight:700;">{escape(max_price_value)}</div>
+              <div style="margin-top:10px; color:#b7c0cc; font-size:14px;">Peak BTC price observed during this collection run.</div>
+            </div>
+            <div style="flex:2 1 420px; min-width:320px; padding:18px; border-radius:22px; background:#151a21; border:1px solid #3b424d;">
+              <div style="font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:#8ea1b5; margin-bottom:12px;">Generated Graph</div>
+              {graph_panel}
+            </div>
+          </div>
           {detail_cards}
           <div style="margin-top:24px; padding:24px; border-radius:20px; background:#1b1f25; border:1px solid #343b45;">
             <h2 style="margin:0 0 14px; font-size:20px; color:#ffffff;">Home Assignment Submission Checklist</h2>
@@ -175,6 +212,93 @@ class EmailSender:
             <div style="font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:#8ea1b5; margin-bottom:8px;">Attachment</div>
             <div style="font-size:16px; color:#ffffff; font-weight:600;">{escape(attachment_name)}</div>
             <div style="margin-top:6px; color:#b7c0cc; font-size:14px;">The generated BTC graph is attached to this email.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+"""
+
+    @staticmethod
+    def _build_test_results_html_body(
+        *,
+        subject: str,
+        body: str,
+        attachment_names: list[str],
+        summary_details: dict[str, str] | None,
+        inline_image_cid: str | None = None,
+    ) -> str:
+        detail_cards = ""
+        if summary_details:
+            cards = []
+            for label, value in summary_details.items():
+                cards.append(
+                    "<div class='stat-card'>"
+                    f"<div class='stat-label'>{escape(label)}</div>"
+                    f"<div class='stat-value'>{escape(value)}</div>"
+                    "</div>"
+                )
+            detail_cards = f"<div class='stats-grid'>{''.join(cards)}</div>"
+
+        body_paragraphs = "".join(
+            f"<p>{escape(paragraph)}</p>"
+            for paragraph in body.splitlines()
+            if paragraph.strip()
+        )
+        attachment_items = "".join(
+            f"<li>{escape(name)}</li>"
+            for name in attachment_names
+        )
+        max_price_value = (
+            summary_details.get("Max BTC price during test run")
+            if summary_details and "Max BTC price during test run" in summary_details
+            else "Not available"
+        )
+        graph_panel = (
+            f"<img src='cid:{escape(inline_image_cid)}' alt='Bitcoin price graph for pytest session' "
+            "style='display:block; width:100%; max-width:100%; border-radius:18px; border:1px solid #334155;'>"
+            if inline_image_cid
+            else "<div style='padding:28px; color:#cbd5e1;'>Bitcoin graph attached as a PNG artifact.</div>"
+        )
+
+        return f"""\
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{escape(subject)}</title>
+  </head>
+  <body style="margin:0; padding:0; background:#161b22; color:#e5e7eb; font-family:Segoe UI, Helvetica, Arial, sans-serif;">
+    <div style="padding:32px 16px; background:radial-gradient(circle at top, #243447 0%, #161b22 55%, #10151b 100%);">
+      <div style="max-width:780px; margin:0 auto; background:#1f2933; border:1px solid #334155; border-radius:24px; overflow:hidden; box-shadow:0 18px 60px rgba(0,0,0,0.35);">
+        <div style="padding:28px 32px; border-bottom:1px solid #334155; background:linear-gradient(135deg, #243447 0%, #1f2933 100%);">
+          <div style="display:inline-block; padding:6px 12px; border-radius:999px; background:#0f172a; color:#7dd3fc; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;">Pytest Results</div>
+          <h1 style="margin:16px 0 8px; font-size:30px; line-height:1.2; color:#ffffff;">{escape(subject)}</h1>
+          <p style="margin:0; color:#cbd5e1; font-size:15px;">Automated test execution summary with attached artifacts.</p>
+        </div>
+        <div style="padding:32px;">
+          <div style="margin-bottom:24px; color:#dbe4ee; font-size:15px; line-height:1.7;">
+            {body_paragraphs}
+          </div>
+          <div style="display:flex; gap:20px; align-items:stretch; flex-wrap:wrap; margin-bottom:24px;">
+            <div style="flex:1 1 220px; min-width:220px; padding:24px; border-radius:22px; background:#0f172a; border:1px solid #334155;">
+              <div style="font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:#93c5fd; margin-bottom:12px;">Max Bitcoin Price</div>
+              <div style="font-size:34px; line-height:1.1; color:#ffffff; font-weight:700;">{escape(max_price_value)}</div>
+              <div style="margin-top:10px; color:#cbd5e1; font-size:14px;">Peak BTC price captured during the pytest session window.</div>
+            </div>
+            <div style="flex:2 1 420px; min-width:320px; padding:18px; border-radius:22px; background:#111827; border:1px solid #334155;">
+              <div style="font-size:13px; letter-spacing:0.08em; text-transform:uppercase; color:#93c5fd; margin-bottom:12px;">Bitcoin Price Graph</div>
+              {graph_panel}
+            </div>
+          </div>
+          {detail_cards}
+          <div style="margin-top:24px; padding:24px; border-radius:20px; background:#111827; border:1px solid #334155;">
+            <h2 style="margin:0 0 14px; font-size:20px; color:#ffffff;">Attached Files</h2>
+            <ul style="margin:0; padding-left:20px; color:#dbe4ee; line-height:1.8;">
+              {attachment_items}
+            </ul>
           </div>
         </div>
       </div>
@@ -214,3 +338,78 @@ class EmailSender:
             raise EmailConfigurationError(
                 "Missing required email configuration: " + ", ".join(missing)
             )
+
+    @staticmethod
+    def _validate_message_inputs(
+        *,
+        subject: str,
+        body: str,
+        attachment_paths: list[Path],
+    ) -> None:
+        if not subject.strip():
+            raise ValueError("subject must not be empty")
+        if not body.strip():
+            raise ValueError("body must not be empty")
+        if not attachment_paths:
+            raise ValueError("at least one attachment is required")
+        for attachment in attachment_paths:
+            if not attachment.exists():
+                raise FileNotFoundError(f"Attachment file does not exist: {attachment}")
+
+    @staticmethod
+    def _attach_file(message: EmailMessage, attachment_path: Path) -> None:
+        mime_type, _ = mimetypes.guess_type(attachment_path.name)
+        if mime_type:
+            maintype, subtype = mime_type.split("/", maxsplit=1)
+        else:
+            maintype, subtype = "application", "octet-stream"
+
+        with attachment_path.open("rb") as file:
+            message.add_attachment(
+                file.read(),
+                maintype=maintype,
+                subtype=subtype,
+                filename=attachment_path.name,
+            )
+
+    @staticmethod
+    def _attach_inline_related_image(*, message: EmailMessage, attachment_path: Path, content_id: str) -> None:
+        html_part = message.get_body(preferencelist=("html",))
+        if html_part is None:
+            return
+
+        mime_type, _ = mimetypes.guess_type(attachment_path.name)
+        if mime_type != "image/png":
+            return
+
+        with attachment_path.open("rb") as file:
+            html_part.add_related(
+                file.read(),
+                maintype="image",
+                subtype="png",
+                cid=f"<{content_id}>",
+                disposition="inline",
+                filename=attachment_path.name,
+            )
+
+    def _deliver_message(self, *, message: EmailMessage, failure_context: str) -> None:
+        try:
+            with self._create_smtp_client() as server:
+                server.starttls()
+                server.login(self.sender, self.password)
+                server.send_message(message)
+        except (OSError, smtplib.SMTPException) as exc:
+            self.logger.error("Failed to send %s: %s", failure_context, exc)
+            raise EmailDeliveryError(f"Failed to send {failure_context}: {exc}") from exc
+
+        self.logger.info("Sent %s to %s", failure_context, self.receiver)
+
+    def _create_smtp_client(self) -> smtplib.SMTP:
+        try:
+            return self.smtp_factory(
+                self.smtp_server,
+                self.smtp_port,
+                timeout=self.smtp_timeout_seconds,
+            )
+        except TypeError:
+            return self.smtp_factory(self.smtp_server, self.smtp_port)

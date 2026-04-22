@@ -1,0 +1,4 @@
+INFO     btc_app.EmailSender:email_sender.py:74 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\fe515492-7a51-495b-b2fd-269e8ddb3f67\graph.png
+INFO     btc_app.EmailSender:email_sender.py:74 Preparing BTC report email for receiver@example.com with attachment tests\_tmp\fe515492-7a51-495b-b2fd-269e8ddb3f67\graph.png
+ERROR    btc_app.EmailSender:email_sender.py:402 Failed to send email report: bad credentials
+ERROR    btc_app.EmailSender:email_sender.py:402 Failed to send email report: bad credentials

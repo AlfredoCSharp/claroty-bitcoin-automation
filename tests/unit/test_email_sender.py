@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
 import pytest
 
+import tests.conftest as pytest_conftest
 from utils.email_sender import EmailConfigurationError, EmailDeliveryError, EmailSender
 
 
@@ -33,7 +35,7 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
         attachment_path=attachment,
     )
 
-    smtp_factory.assert_called_once_with("smtp.example.com", 587)
+    smtp_factory.assert_called_once_with("smtp.example.com", 587, timeout=15)
     smtp_instance.__enter__().starttls.assert_called_once()
     smtp_instance.__enter__().login.assert_called_once_with("sender@example.com", "secret")
     smtp_instance.__enter__().send_message.assert_called_once()
@@ -41,8 +43,52 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
     html_part = sent_message.get_body(preferencelist=("html",))
     assert html_part is not None
     html_body = html_part.get_content()
+    assert "Max Bitcoin Price" in html_body
+    assert "cid:btc-graph-inline" in html_body
     assert "Home Assignment Submission Checklist" in html_body
     assert "Archive the Python code and automated tests into a ZIP file." in html_body
+
+
+@pytest.mark.testcase(
+    title="Email sender delivers a pytest results email with multiple attachments",
+    action="Send a pytest-results email through the SMTP mock with JSON and HTML result artifacts attached.",
+    expected_result="The sender should attach all supplied artifacts, include the pytest summary HTML body, and send one message successfully.",
+)
+def test_email_sender_sends_pytest_results_email_with_multiple_attachments(temp_dir) -> None:
+    graph = temp_dir / "pytest_btc_graph.png"
+    graph.write_bytes(b"fake-png")
+    smtp_instance = MagicMock()
+    smtp_factory = Mock(return_value=smtp_instance)
+
+    sender = EmailSender(
+        sender="sender@example.com",
+        password="secret",
+        receiver="receiver@example.com",
+        smtp_server="smtp.example.com",
+        smtp_port=587,
+        smtp_factory=smtp_factory,
+    )
+
+    sender.send_test_results_email(
+        subject="Pytest Results PASSED",
+        body=(
+            "Pytest finished with status PASSED.\n"
+            "Test run duration: 1h 0m 0s.\n"
+            "Maximum BTC price during test run: $50,000.00.\n"
+            "Maximum BTC price recorded at: 2026-04-23T00:00:00+00:00."
+        ),
+        attachment_paths=[graph],
+    )
+
+    sent_message = smtp_instance.__enter__().send_message.call_args.args[0]
+    attachments = list(sent_message.iter_attachments())
+    assert len(attachments) == 1
+    assert attachments[0].get_filename() == "pytest_btc_graph.png"
+    assert sent_message.get_body(preferencelist=("html",)) is None
+    text_body = sent_message.get_body(preferencelist=("plain",))
+    assert text_body is not None
+    assert "Maximum BTC price during test run: $50,000.00." in text_body.get_content()
+    assert "Maximum BTC price recorded at: 2026-04-23T00:00:00+00:00." in text_body.get_content()
 
 
 @pytest.mark.testcase(
@@ -152,3 +198,39 @@ def test_email_sender_wraps_send_failures_as_delivery_errors(temp_dir) -> None:
 
     with pytest.raises(EmailDeliveryError, match="Failed to send email report"):
         sender.send_email("subject", "body", attachment)
+
+
+@pytest.mark.testcase(
+    title="Pytest results email is enabled for e2e runs",
+    action="Evaluate the pytest post-run email trigger for a collected run that includes e2e tests.",
+    expected_result="The results email trigger should return true for e2e runs.",
+)
+def test_results_email_trigger_returns_true_for_e2e_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
+    config = SimpleNamespace(
+        option=SimpleNamespace(markexpr="", keyword=""),
+        invocation_params=SimpleNamespace(args=[]),
+        _collected_test_types={"e2e"},
+        _contains_smoke_tests=False,
+        getoption=lambda name: False,
+    )
+
+    assert pytest_conftest._should_send_results_email_for_run(config) is True
+
+
+@pytest.mark.testcase(
+    title="Pytest results email is disabled for unit-only runs",
+    action="Evaluate the pytest post-run email trigger for a collected run that contains only unit tests.",
+    expected_result="The results email trigger should return false for unit-only runs.",
+)
+def test_results_email_trigger_returns_false_for_unit_only_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
+    config = SimpleNamespace(
+        option=SimpleNamespace(markexpr="", keyword=""),
+        invocation_params=SimpleNamespace(args=["tests/unit/test_email_sender.py"]),
+        _collected_test_types={"unit"},
+        _contains_smoke_tests=False,
+        getoption=lambda name: False,
+    )
+
+    assert pytest_conftest._should_send_results_email_for_run(config) is False

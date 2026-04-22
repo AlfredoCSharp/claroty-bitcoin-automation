@@ -75,16 +75,33 @@ class FileHandler:
 
         self.logger.info("Saved %s BTC records to %s", len(serialized_records), self.output_path)
 
+    def append_record(self, record: BTCPriceRecord) -> None:
+        """Append a single validated record to the existing persisted collection."""
+
+        normalized_record = self._coerce_record(record)
+        records = self.load_records()
+        records.append(normalized_record)
+        self.save_records(records)
+
     def get_max_price(self) -> float:
         """Return the highest BTC price stored in the output file."""
 
-        records = self.load_records()
-        if not records:
+        max_record = self.get_max_record()
+        if max_record is None:
             self.logger.info("No BTC records available when calculating max price")
             return 0.0
-        max_price = max(record.price_usd for record in records)
-        self.logger.info("Calculated max BTC price %.2f from %s records", max_price, len(records))
-        return max_price
+        return max_record.price_usd
+
+    def get_max_record(self) -> BTCPriceRecord | None:
+        """Return the highest-priced persisted record or None when the dataset is empty."""
+
+        records = self.load_records()
+        if not records:
+            self.logger.info("No BTC records available when calculating max record")
+            return None
+        max_record = max(records, key=lambda record: record.price_usd)
+        self.logger.info("Calculated max BTC price %.2f from %s records", max_record.price_usd, len(records))
+        return max_record
 
     @staticmethod
     def _coerce_record(record: BTCPriceRecord) -> BTCPriceRecord:
