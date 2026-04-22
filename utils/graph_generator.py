@@ -91,6 +91,7 @@ class GraphGenerator:
         self._annotate_point(axis, max_record.timestamp, max_record.price_usd, "Max", "#2ca02c")
         self._annotate_point(axis, latest_record.timestamp, latest_record.price_usd, "Latest", "#1f77b4")
 
+        self.logger.info("Saving BTC graph to %s", self.output_path)
         figure.savefig(self.output_path, dpi=150, bbox_inches="tight")
         plt.close(figure)
         self._write_graph_metadata(
@@ -122,6 +123,7 @@ class GraphGenerator:
             "max_price_record": max_record.to_dict(),
             "latest_price_record": latest_record.to_dict(),
         }
+        self.logger.info("Saving graph metadata to %s", self.metadata_output_path)
         self.metadata_output_path.write_text(
             json.dumps(metadata, indent=4),
             encoding="utf-8",

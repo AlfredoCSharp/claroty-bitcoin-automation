@@ -11,6 +11,7 @@ from api.bitcoin_client import BTCClient, BTCClientError
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="API client returns the live Coinbase BTC spot payload",
     action="Call the Coinbase spot-price endpoint through BTCClient and capture the raw JSON response returned by the API layer.",

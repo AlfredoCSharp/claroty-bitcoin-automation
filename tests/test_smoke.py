@@ -13,6 +13,7 @@ from utils.graph import GraphGenerator
 @pytest.mark.smoke
 @pytest.mark.integration
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 def test_smoke_happy_path_fetches_real_price_and_generates_graph(temp_dir) -> None:
     json_path = temp_dir / "btc_prices_smoke.json"
     graph_path = temp_dir / "btc_graph_smoke.png"

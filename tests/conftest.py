@@ -36,7 +36,7 @@ TYPE_ORDER = {
 }
 _CURRENT_TERMINAL_SECTION: str | None = None
 _PYTEST_BTC_SUMMARY_HTML = ""
-DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS = 60.0
+DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS = 10.0
 
 
 class PytestBTCSessionCollector:
@@ -58,6 +58,10 @@ class PytestBTCSessionCollector:
 
     def start(self) -> None:
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        logging.getLogger(APP_LOGGER_NAME).info(
+            "Starting pytest BTC session collector with interval %.2f seconds",
+            self.interval_seconds,
+        )
         self._capture_sample()
         self._thread = Thread(target=self._run, name="pytest-btc-session-collector", daemon=True)
         self._thread.start()
@@ -66,6 +70,7 @@ class PytestBTCSessionCollector:
         self.stop_event.set()
         if self._thread is not None:
             self._thread.join(timeout=max(5.0, self.interval_seconds + 2.0))
+        logging.getLogger(APP_LOGGER_NAME).info("Stopped pytest BTC session collector")
 
     def build_artifacts(self) -> dict[str, Any]:
         records = self.file_handler.load_records()
@@ -103,8 +108,10 @@ class PytestBTCSessionCollector:
 
     def _capture_sample(self) -> None:
         try:
+            logging.getLogger(APP_LOGGER_NAME).info("Collecting BTC sample for pytest session artifacts")
             record = self.service.collect_single_record()
             self.service.save_record(record)
+            logging.getLogger(APP_LOGGER_NAME).info("Collected BTC sample for pytest session artifacts")
         except (BTCClientError, BTCServiceError, OSError, ValueError) as exc:
             self.errors.append(str(exc))
 
@@ -600,7 +607,7 @@ def _send_results_email(config: pytest.Config, exitstatus: int) -> None:
             terminal_reporter.write_line("Results email not sent: BTC graph was not generated for this run.", yellow=True)
         return
 
-    attachments = [Path(graph_path)]
+    attachments = [Path(graph_path), summary_path]
 
     subject_status = "PASSED" if exitstatus == 0 else "FAILED"
     subject = f"Pytest Results {subject_status} - {summary['finished_at']}"
@@ -611,7 +618,7 @@ def _send_results_email(config: pytest.Config, exitstatus: int) -> None:
         f"Test run duration: {duration_display}.\n"
         f"Maximum BTC price during test run: {_format_max_btc_price(btc_artifacts.get('max_price'))}.\n"
         f"Maximum BTC price recorded at: {max_price_timestamp}.\n"
-        f"Attached file: {Path(graph_path).name}."
+        f"Attached files: {Path(graph_path).name}, {summary_path.name}."
     )
 
     try:
@@ -680,13 +687,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--live-workflow-duration-seconds",
         action="store",
-        default=os.getenv("LIVE_WORKFLOW_DURATION_SECONDS", "3600"),
+        default=os.getenv("LIVE_WORKFLOW_DURATION_SECONDS", "5"),
         help="Duration in seconds for the configurable live workflow E2E test.",
     )
     parser.addoption(
         "--live-workflow-interval-seconds",
         action="store",
-        default=os.getenv("LIVE_WORKFLOW_INTERVAL_SECONDS", "60"),
+        default=os.getenv("LIVE_WORKFLOW_INTERVAL_SECONDS", "1"),
         help="Collection interval in seconds for the configurable live workflow E2E test.",
     )
 

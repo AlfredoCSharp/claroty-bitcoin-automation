@@ -1,0 +1,6 @@
+Test: tests/test_service_unit.py::test_service_save_record_delegates_to_persistence
+Test Type: unit
+Outcome: failed
+Actions: Run isolated unit scenario for `tests/test_service_unit.py::test_service_save_record_delegates_to_persistence` with mocked or dummy dependencies.
+Expected Result: The unit under test should return the expected result or raise the expected exception, and all assertions should pass.
+Actual Result: FAIL: Service save record delegates to persistence did not meet the expected result. Review the traceback and expanded application logs for the exact cause.

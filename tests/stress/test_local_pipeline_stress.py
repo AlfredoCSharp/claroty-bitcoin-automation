@@ -12,6 +12,7 @@ from utils.graph_generator import GraphGenerator
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Stress run repeatedly collects live data and still generates artifacts",
     action="Collect live BTC records repeatedly under the configured iteration or duration limits, persist them locally, and generate a graph at the end of the run.",

@@ -1,0 +1,10 @@
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:37 Starting graph generation from tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\unused.json
+INFO     btc_app.GraphGenerator:graph_generator.py:94 Saving BTC graph to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:94 Saving BTC graph to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:126 Saving graph metadata to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:126 Saving graph metadata to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:131 Wrote graph metadata to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:131 Wrote graph metadata to tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.meta.json
+INFO     btc_app.GraphGenerator:graph_generator.py:103 Generated BTC graph with 2 points at tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.png
+INFO     btc_app.GraphGenerator:graph_generator.py:103 Generated BTC graph with 2 points at tests\_tmp\fb2bbbde-4526-46ab-997f-46b1b6a32995\bitcoin_graph.png

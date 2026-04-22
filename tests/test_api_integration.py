@@ -7,6 +7,7 @@ from api.btc_client import BTCClient
 
 @pytest.mark.integration
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 def test_coinbase_spot_endpoint_returns_positive_btc_usd_price(live_btc_payload) -> None:
     data = live_btc_payload["data"]
 
@@ -17,6 +18,7 @@ def test_coinbase_spot_endpoint_returns_positive_btc_usd_price(live_btc_payload)
 
 @pytest.mark.integration
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 def test_coinbase_payload_can_be_fetched_directly_by_client() -> None:
     client = BTCClient(max_retries=2, retry_delay_seconds=1)
 

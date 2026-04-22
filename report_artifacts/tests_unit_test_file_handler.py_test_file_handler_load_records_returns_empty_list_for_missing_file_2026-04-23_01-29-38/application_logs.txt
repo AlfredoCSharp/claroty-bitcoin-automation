@@ -1,0 +1,2 @@
+INFO     btc_app.FileHandler:file_handler.py:37 Output file does not exist yet: tests\_tmp\143d1630-52c2-405b-8749-c48ec2c58183\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:37 Output file does not exist yet: tests\_tmp\143d1630-52c2-405b-8749-c48ec2c58183\test_btc_prices.json

@@ -10,6 +10,7 @@ from utils.file_handler import FileHandler
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Service persists multiple live records through the real file handler",
     action="Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.",

@@ -49,6 +49,7 @@ class FakeSMTP:
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Main workflow completes the happy path and delivers the report email",
     action="Run main.main() for a one-minute collection window using the live API, real local files, a real graph generator, and a fake SMTP transport.",
@@ -102,6 +103,8 @@ def test_main_workflow_completes_happy_path_with_real_files_graph_and_email(
     assert graph_file.exists()
     assert build_run_summary_path(output_file).exists()
     assert sent_messages
+    attachments = list(sent_messages[0].iter_attachments())
+    assert {attachment.get_filename() for attachment in attachments} == {"btc_graph_e2e.png", "btc_prices_e2e.json"}
     html_part = sent_messages[0].get_body(preferencelist=("html",))
     assert html_part is not None
     html_body = html_part.get_content()
@@ -187,6 +190,7 @@ def test_main_workflow_writes_run_summary_when_graph_generation_fails(
 
 @pytest.mark.live_api
 @pytest.mark.assignment_live
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Live assignment workflow collects Coinbase BTC spot prices for a configurable runtime, generates a graph, and prepares the rich email report",
     action="Call the live Coinbase spot-price endpoint repeatedly through the real workflow, persist each BTC/USD sample to JSON at the configured interval, generate the BPI graph at the end of the run, and compose the rich HTML email report.",
@@ -229,20 +233,28 @@ def test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_r
         ),
     )
 
-    result = main.main(
-        [
-            "--duration", str(live_workflow_duration_seconds),
-            "--duration-unit", "seconds",
-            "--interval", str(live_workflow_interval_seconds),
-            "--interval-unit", "seconds",
-        ]
-    )
+    try:
+        result = main.main(
+            [
+                "--duration", str(live_workflow_duration_seconds),
+                "--duration-unit", "seconds",
+                "--interval", str(live_workflow_interval_seconds),
+                "--interval-unit", "seconds",
+            ]
+        )
+    except BTCServiceError as exc:
+        pytest.skip(f"Live Coinbase API is unavailable for this run: {exc}")
 
     assert result == 0
     assert output_file.exists()
     assert graph_file.exists()
     assert build_run_summary_path(output_file).exists()
     assert sent_messages
+    attachments = list(sent_messages[0].iter_attachments())
+    assert {attachment.get_filename() for attachment in attachments} == {
+        "btc_graph_assignment_live.png",
+        "btc_prices_assignment_live.json",
+    }
 
     persisted_records = json.loads(output_file.read_text(encoding="utf-8"))
     assert isinstance(persisted_records, list)

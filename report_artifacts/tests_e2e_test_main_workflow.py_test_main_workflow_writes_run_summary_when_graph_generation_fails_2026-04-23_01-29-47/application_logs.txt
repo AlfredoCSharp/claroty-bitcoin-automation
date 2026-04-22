@@ -1,0 +1,6 @@
+INFO     btc_app.main:main.py:130 Starting BTC collection run
+INFO     btc_app.main:main.py:84 Starting collection loop for 60.00 seconds with interval 0.00 seconds
+INFO     btc_app.main:main.py:99 Completed collection loop with 0 record(s)
+INFO     btc_app.main:main.py:149 Generating graph from tests\_tmp\b711744b-79cd-4618-91aa-0c413227748e\btc_prices_graph_failure.json
+INFO     btc_app.main:main.py:180 Writing failed run summary for output tests\_tmp\b711744b-79cd-4618-91aa-0c413227748e\btc_prices_graph_failure.json
+ERROR    btc_app.main:main.py:194 Run summary saved to tests\_tmp\b711744b-79cd-4618-91aa-0c413227748e\btc_prices_graph_failure_run_summary.json

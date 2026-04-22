@@ -87,6 +87,7 @@ def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Collection loop stores a live API record without sleeping",
     action="Run the collection loop once against the live API with zero interval and a real FileHandler output path.",

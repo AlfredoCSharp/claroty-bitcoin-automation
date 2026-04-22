@@ -17,6 +17,8 @@ from utils.email_sender import EmailConfigurationError, EmailDeliveryError, Emai
 def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
+    json_output = temp_dir / "btc_prices.json"
+    json_output.write_text("[]", encoding="utf-8")
     smtp_instance = MagicMock()
     smtp_factory = Mock(return_value=smtp_instance)
 
@@ -33,6 +35,7 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
         subject="BTC Price Report",
         body="Maximum BTC price in the last run: 50000.0 USD",
         attachment_path=attachment,
+        extra_attachment_paths=[json_output],
     )
 
     smtp_factory.assert_called_once_with("smtp.example.com", 587, timeout=15)
@@ -40,6 +43,9 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
     smtp_instance.__enter__().login.assert_called_once_with("sender@example.com", "secret")
     smtp_instance.__enter__().send_message.assert_called_once()
     sent_message = smtp_instance.__enter__().send_message.call_args.args[0]
+    attachments = list(sent_message.iter_attachments())
+    assert len(attachments) == 2
+    assert {item.get_filename() for item in attachments} == {"graph.png", "btc_prices.json"}
     html_part = sent_message.get_body(preferencelist=("html",))
     assert html_part is not None
     html_body = html_part.get_content()
@@ -57,6 +63,8 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
 def test_email_sender_sends_pytest_results_email_with_multiple_attachments(temp_dir) -> None:
     graph = temp_dir / "pytest_btc_graph.png"
     graph.write_bytes(b"fake-png")
+    summary_json = temp_dir / "pytest_results_summary.json"
+    summary_json.write_text('{"status": "passed"}', encoding="utf-8")
     smtp_instance = MagicMock()
     smtp_factory = Mock(return_value=smtp_instance)
 
@@ -77,13 +85,16 @@ def test_email_sender_sends_pytest_results_email_with_multiple_attachments(temp_
             "Maximum BTC price during test run: $50,000.00.\n"
             "Maximum BTC price recorded at: 2026-04-23T00:00:00+00:00."
         ),
-        attachment_paths=[graph],
+        attachment_paths=[graph, summary_json],
     )
 
     sent_message = smtp_instance.__enter__().send_message.call_args.args[0]
     attachments = list(sent_message.iter_attachments())
-    assert len(attachments) == 1
-    assert attachments[0].get_filename() == "pytest_btc_graph.png"
+    assert len(attachments) == 2
+    assert {attachment.get_filename() for attachment in attachments} == {
+        "pytest_btc_graph.png",
+        "pytest_results_summary.json",
+    }
     assert sent_message.get_body(preferencelist=("html",)) is None
     text_body = sent_message.get_body(preferencelist=("plain",))
     assert text_body is not None

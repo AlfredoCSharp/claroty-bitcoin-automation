@@ -13,6 +13,7 @@ from models.btc_price_record import BTCPriceRecord
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Service converts a live Coinbase payload into a BTC domain record",
     action="Run BTCService.collect_single_record() with the real API client and a fixed clock so the returned record can be validated deterministically.",
@@ -41,6 +42,7 @@ def test_service_collect_single_record_builds_domain_object_from_live_payload(li
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Service fetches the current BTC price as a float",
     action="Run BTCService.fetch_current_price() against the live API client.",

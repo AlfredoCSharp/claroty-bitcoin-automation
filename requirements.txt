@@ -1,5 +1,6 @@
 requests
 pytest
+pytest-timeout
 pytest-html
 pytest-cov
 matplotlib

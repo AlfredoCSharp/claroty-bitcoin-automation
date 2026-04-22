@@ -65,13 +65,20 @@ class EmailSender:
         *,
         summary_details: dict[str, str] | None = None,
         assignment_items: list[str] | None = None,
+        extra_attachment_paths: list[str | Path] | None = None,
     ) -> None:
         """Send an email with the graph attachment."""
 
         self._validate_configuration()
-        attachment = Path(attachment_path)
-        self._validate_message_inputs(subject=subject, body=body, attachment_paths=[attachment])
-        self.logger.info("Preparing BTC report email for %s with attachment %s", self.receiver, attachment)
+        primary_attachment = Path(attachment_path)
+        extra_attachments = [Path(path) for path in (extra_attachment_paths or [])]
+        attachments = [primary_attachment, *extra_attachments]
+        self._validate_message_inputs(subject=subject, body=body, attachment_paths=attachments)
+        self.logger.info(
+            "Preparing BTC report email for %s with %s attachment(s)",
+            self.receiver,
+            len(attachments),
+        )
         inline_image_cid = "btc-graph-inline"
 
         message = EmailMessage()
@@ -83,15 +90,20 @@ class EmailSender:
             self._build_html_body(
                 subject=subject,
                 body=body,
-                attachment_name=attachment.name,
+                attachment_name=primary_attachment.name,
                 summary_details=summary_details,
                 assignment_items=assignment_items,
                 inline_image_cid=inline_image_cid,
             ),
             subtype="html",
         )
-        self._attach_inline_related_image(message=message, attachment_path=attachment, content_id=inline_image_cid)
-        self._attach_file(message, attachment)
+        self._attach_inline_related_image(
+            message=message,
+            attachment_path=primary_attachment,
+            content_id=inline_image_cid,
+        )
+        for attachment in attachments:
+            self._attach_file(message, attachment)
         self._deliver_message(message=message, failure_context="email report")
 
     def send_test_results_email(
@@ -394,9 +406,19 @@ class EmailSender:
 
     def _deliver_message(self, *, message: EmailMessage, failure_context: str) -> None:
         try:
+            self.logger.info(
+                "Opening SMTP connection to %s:%s with timeout=%ss for %s",
+                self.smtp_server,
+                self.smtp_port,
+                self.smtp_timeout_seconds,
+                failure_context,
+            )
             with self._create_smtp_client() as server:
+                self.logger.info("Starting TLS for %s", failure_context)
                 server.starttls()
+                self.logger.info("Authenticating SMTP session for %s", failure_context)
                 server.login(self.sender, self.password)
+                self.logger.info("Sending SMTP message for %s", failure_context)
                 server.send_message(message)
         except (OSError, smtplib.SMTPException) as exc:
             self.logger.error("Failed to send %s: %s", failure_context, exc)

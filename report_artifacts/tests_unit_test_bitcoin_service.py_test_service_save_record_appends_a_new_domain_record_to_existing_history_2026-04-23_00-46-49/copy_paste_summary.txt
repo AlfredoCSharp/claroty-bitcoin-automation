@@ -1,6 +1,0 @@
-Test: tests/unit/test_bitcoin_service.py::test_service_save_record_appends_a_new_domain_record_to_existing_history
-Test Type: unit
-Outcome: failed
-Actions: Load one existing BTCPriceRecord from the file handler mock and save a second valid BTCPriceRecord through BTCService.save_record().
-Expected Result: The service should persist both records in order and call save_records() exactly once.
-Actual Result: FAIL: Service appends a newly collected record to existing stored data did not meet the expected result. Review the traceback and expanded application logs for the exact cause.

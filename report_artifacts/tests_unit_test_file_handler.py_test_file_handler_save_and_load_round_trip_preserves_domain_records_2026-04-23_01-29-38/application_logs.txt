@@ -1,0 +1,4 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 2 BTC records to tests\_tmp\1a1d3d9c-4a7a-44f9-a9ab-0698d2023bd7\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 2 BTC records to tests\_tmp\1a1d3d9c-4a7a-44f9-a9ab-0698d2023bd7\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 2 BTC records from tests\_tmp\1a1d3d9c-4a7a-44f9-a9ab-0698d2023bd7\test_btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 2 BTC records from tests\_tmp\1a1d3d9c-4a7a-44f9-a9ab-0698d2023bd7\test_btc_prices.json

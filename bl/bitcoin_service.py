@@ -56,7 +56,9 @@ class BTCService:
             raise TypeError("record must be a BTCPriceRecord instance")
 
         try:
-            if hasattr(self.file_handler, "append_record"):
+            self.logger.info("Saving BTC record to %s", self.file_handler.output_path)
+            append_record = getattr(type(self.file_handler), "append_record", None)
+            if callable(append_record):
                 self.file_handler.append_record(record)
             else:
                 records = self.file_handler.load_records()

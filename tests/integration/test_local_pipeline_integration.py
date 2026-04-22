@@ -11,6 +11,7 @@ from utils.graph_generator import GraphGenerator
 
 
 @pytest.mark.live_api
+@pytest.mark.timeout(20)
 @pytest.mark.testcase(
     title="Local pipeline creates JSON and graph artifacts from one live sample",
     action="Collect one live BTC record, save it through the real FileHandler, and generate a graph through the real GraphGenerator without sending email.",

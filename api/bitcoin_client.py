@@ -76,10 +76,11 @@ class BTCClient:
 
         for attempt in range(1, self.max_retries + 1):
             self.logger.info(
-                "Requesting BTC spot price payload from %s (attempt %s/%s)",
+                "Requesting BTC spot price payload from %s (attempt %s/%s, timeout=%ss)",
                 self.base_url,
                 attempt,
                 self.max_retries,
+                self.timeout_seconds,
             )
 
             request_started_at = time.perf_counter()
