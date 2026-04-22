@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta, timezone
+
+from bl.bitcoin_service import BTCService
+from utils.file_handler import FileHandler
+from utils.graph_generator import GraphGenerator
+
+
+class StressClient:
+    def __init__(self) -> None:
+        self.amount = 50000.0
+
+    def get_spot_price_payload(self) -> dict[str, dict[str, str]]:
+        self.amount += 1.0
+        return {"data": {"amount": f"{self.amount:.2f}"}}
+
+
+def test_local_pipeline_stress_generates_artifacts(
+    temp_dir,
+    test_iterations: int,
+    test_duration_seconds: float,
+    test_sleep_interval: float,
+) -> None:
+    json_path = temp_dir / "btc_data_stress.json"
+    graph_path = temp_dir / "btc_price_graph.png"
+    file_handler = FileHandler(output_file=json_path)
+    client = StressClient()
+
+    counter = {"value": 0}
+
+    def now_provider() -> datetime:
+        base = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+        value = base + timedelta(seconds=counter["value"])
+        counter["value"] += 1
+        return value
+
+    service = BTCService(
+        client=client,
+        file_handler=file_handler,
+        now_provider=now_provider,
+    )
+
+    end_time = time.perf_counter() + test_duration_seconds if test_duration_seconds > 0 else None
+    iterations_completed = 0
+
+    while iterations_completed < test_iterations:
+        if end_time is not None and time.perf_counter() >= end_time:
+            break
+
+        record = service.collect_single_record()
+        service.save_record(record)
+        iterations_completed += 1
+
+        if test_sleep_interval > 0:
+            time.sleep(test_sleep_interval)
+
+    generator = GraphGenerator(input_file=json_path, output_file=graph_path, file_handler=file_handler)
+    generated_graph = generator.generate_graph()
+
+    assert iterations_completed > 0
+    assert json_path.exists()
+    assert graph_path.exists()
+    assert generated_graph == str(graph_path)
+    assert file_handler.get_max_price() >= 50001.0

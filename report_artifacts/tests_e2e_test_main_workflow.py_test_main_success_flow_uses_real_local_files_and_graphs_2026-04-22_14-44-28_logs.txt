@@ -1,0 +1,18 @@
+INFO     btc_app.main:main.py:75 Starting BTC collection run
+INFO     btc_app.BTCService:bitcoin_service.py:41 Collecting a single BTC price record
+INFO     btc_app.BTCClient:bitcoin_client.py:60 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/3)
+INFO     btc_app.BTCClient:bitcoin_client.py:79 Received BTC API response successfully
+INFO     btc_app.BTCService:bitcoin_service.py:49 Created BTC record: {'timestamp': '2026-04-22T14:44:27+03:00', 'price_usd': 50000.12}
+INFO     btc_app.FileHandler:file_handler.py:37 Output file does not exist yet: tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 1 BTC records to tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.BTCService:bitcoin_service.py:65 Persisted BTC record to tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.main:main.py:51 Collected BTC record: {'timestamp': '2026-04-22T14:44:27+03:00', 'price_usd': 50000.12}
+INFO     btc_app.GraphGenerator:graph_generator.py:34 Starting graph generation from tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 1 BTC records from tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.GraphGenerator:graph_generator.py:72 Generated BTC graph with 1 points at tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_graph_e2e.png
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 1 BTC records from tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json
+INFO     btc_app.FileHandler:file_handler.py:86 Calculated max BTC price 50000.12 from 1 records
+INFO     btc_app.EmailSender:email_sender.py:83 Sent BTC report email to receiver@example.com
+INFO     btc_app.main:main.py:97 Graph saved to tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_graph_e2e.png
+INFO     btc_app.main:main.py:98 Max price for run: 50000.12
+INFO     btc_app.main:main.py:99 JSON saved to tests\_tmp\02f389db-b37a-4b0c-acbe-288e5a3731f8\btc_prices_e2e.json

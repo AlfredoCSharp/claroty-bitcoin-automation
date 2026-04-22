@@ -1,1 +1,0 @@
-ERROR    btc_app.FileHandler:file_handler.py:44 Output file contains invalid JSON: tests\_tmp\5a51c081-5644-4306-bca0-7e289d1c96d8\corrupted.json

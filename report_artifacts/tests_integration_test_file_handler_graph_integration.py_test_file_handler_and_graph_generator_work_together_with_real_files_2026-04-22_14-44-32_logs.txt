@@ -1,0 +1,4 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 3 BTC records to tests\_tmp\0f0ee339-1d45-4cd1-8161-6007674883a4\btc_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:34 Starting graph generation from tests\_tmp\0f0ee339-1d45-4cd1-8161-6007674883a4\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 3 BTC records from tests\_tmp\0f0ee339-1d45-4cd1-8161-6007674883a4\btc_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:72 Generated BTC graph with 3 points at tests\_tmp\0f0ee339-1d45-4cd1-8161-6007674883a4\btc_graph.png

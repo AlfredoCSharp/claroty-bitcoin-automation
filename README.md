@@ -25,6 +25,8 @@ claroty-bitcoin-automation/
 |   `-- bitcoin_service.py
 |-- models/
 |   `-- btc_price_record.py
+|-- scripts/
+|   `-- run_tests.py
 |-- tests/
 |   |-- e2e/
 |   |   `-- test_main_workflow.py
@@ -32,6 +34,8 @@ claroty-bitcoin-automation/
 |   |   |-- test_file_handler_graph_integration.py
 |   |   |-- test_local_pipeline_integration.py
 |   |   `-- test_service_file_handler_integration.py
+|   |-- stress/
+|   |   `-- test_local_pipeline_stress.py
 |   |-- unit/
 |   |   |-- test_api_client.py
 |   |   |-- test_bitcoin_service.py
@@ -48,6 +52,7 @@ claroty-bitcoin-automation/
 |   `-- logger.py
 |-- logs/
 |   `-- app.log
+|-- test_runs/
 |-- main.py
 |-- pytest.ini
 |-- requirements.txt
@@ -174,8 +179,31 @@ The project uses a test pyramid:
 - `tests/unit`: fast isolated tests using mocks, dummies, and focused failure-path coverage
 - `tests/integration`: local component collaboration using real files and real internal interactions
 - `tests/e2e`: full workflow execution through `main(argv=...)`, mocking only external boundaries such as HTTP, SMTP, and sleep
+- `tests/stress`: opt-in repeated local workload tests for collection, persistence, and graph generation
 
 This gives fast feedback at the bottom, stronger component confidence in the middle, and realistic workflow coverage at the top.
+
+## Test Run Artifacts
+
+For assignment-style test execution, use the helper runner:
+
+```powershell
+python scripts/run_tests.py
+```
+
+Each invocation creates a complete timestamped run folder:
+
+```text
+test_runs/YYYY-MM-DD_HH-MM-SS/
+```
+
+That folder contains the reproducible output for the run, including:
+
+- `report.html`
+- `coverage/` when coverage is enabled
+- `logs/test.log`
+- `generated/` with JSON files, graph PNG files, and test-created artifacts
+- `report_artifacts/` with linked JSON and log artifacts used by the HTML report
 
 ## Run Tests
 
@@ -185,10 +213,18 @@ This gives fast feedback at the bottom, stronger component confidence in the mid
 python -m pytest
 ```
 
+```powershell
+python scripts/run_tests.py
+```
+
 ### Run only unit tests
 
 ```bash
 python -m pytest -m unit
+```
+
+```powershell
+python scripts/run_tests.py --layer unit
 ```
 
 ### Run only integration tests
@@ -197,18 +233,73 @@ python -m pytest -m unit
 python -m pytest -m integration
 ```
 
+```powershell
+python scripts/run_tests.py --layer integration
+```
+
 ### Run only end-to-end tests
 
 ```bash
 python -m pytest -m e2e
 ```
 
-### Run one directory directly
+```powershell
+python scripts/run_tests.py --layer e2e
+```
+
+### Run only stress tests
 
 ```bash
-python -m pytest tests/unit
-python -m pytest tests/integration
-python -m pytest tests/e2e
+python -m pytest --run-stress -m stress
+```
+
+```powershell
+python scripts/run_tests.py --layer stress
+```
+
+### Run a specific test file
+
+```powershell
+python scripts/run_tests.py --file tests/unit/test_api_client.py
+```
+
+### Run a specific test function
+
+```powershell
+python scripts/run_tests.py --file tests/e2e/test_main_workflow.py --function test_main_success_flow_uses_real_local_files_and_graphs
+```
+
+### Run tests by keyword
+
+```powershell
+python scripts/run_tests.py --keyword graph
+```
+
+### Run with coverage
+
+```powershell
+python scripts/run_tests.py --coverage
+```
+
+### Run with artifact folder enabled
+
+```powershell
+python scripts/run_tests.py
+```
+
+### Control iterations, duration, and sleep for configurable tests
+
+```powershell
+python scripts/run_tests.py --layer stress --test-iterations 25 --test-duration-seconds 2 --test-sleep-interval 0.01
+```
+
+The same settings can also be provided through environment variables:
+
+```powershell
+$env:TEST_ITERATIONS="25"
+$env:TEST_DURATION_SECONDS="2"
+$env:TEST_SLEEP_INTERVAL="0.01"
+python -m pytest --run-stress -m stress
 ```
 
 The suite covers:
@@ -222,6 +313,7 @@ The suite covers:
 - Collection loop behavior
 - Real local integration between service, file handling, and graph creation
 - End-to-end workflow success and failure paths
+- Opt-in stress validation for repeated collection, file writes, and graph generation
 
 ## HTML Test Report
 
@@ -238,7 +330,8 @@ The report includes:
 - Embedded request JSON for API-oriented tests
 - Embedded response JSON for API/service tests
 - Links to saved API response JSON artifacts with request date/time in the link name
-- Notes attached from selected tests to make QA evidence easier to read
+- Links to saved application log artifacts per test
+- Actions, expected result, actual result, and application logs for every expanded test
 
 Open the report locally in a browser after the test run:
 
@@ -256,13 +349,21 @@ These commands are useful for take-home assignment submission:
 python -m pytest --cov=. --cov-report=term-missing
 ```
 
+```powershell
+python scripts/run_tests.py --coverage
+```
+
 ### HTML coverage report
 
 ```bash
 python -m pytest --cov=. --cov-report=html
 ```
 
-This generates an `htmlcov/` folder that you can open locally.
+With the helper runner, the HTML coverage report is stored under the timestamped run folder:
+
+```powershell
+python scripts/run_tests.py --coverage
+```
 
 ### Coverage for one test layer
 
@@ -279,8 +380,9 @@ python -m pytest -m e2e --cov=. --cov-report=term-missing
 - Moved API parsing responsibility out of the API client and into the service/model layers.
 - Added explicit validation and meaningful exceptions for corrupted API data, invalid records, and file/email failures.
 - Replaced `print`-driven flow with structured logging.
-- Built a full unit/integration/e2e test pyramid suitable for a QA automation assignment.
-- Added self-contained HTML reporting plus artifact links for API response evidence.
+- Built a full unit/integration/e2e/stress test pyramid suitable for a QA automation assignment.
+- Added self-contained HTML reporting plus linked JSON and log artifacts for reproducible evidence.
+- Added timestamped per-run artifact folders through a cross-platform Python helper script.
 
 ## Common Commands
 
@@ -290,5 +392,7 @@ python -m pytest
 python -m pytest -m unit
 python -m pytest -m integration
 python -m pytest -m e2e
+python -m pytest --run-stress -m stress
 python -m pytest --cov=. --cov-report=term-missing
+python scripts/run_tests.py --coverage
 ```

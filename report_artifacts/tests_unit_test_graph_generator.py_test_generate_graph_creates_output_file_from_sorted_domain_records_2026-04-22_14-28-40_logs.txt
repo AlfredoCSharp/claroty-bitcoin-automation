@@ -1,2 +1,0 @@
-INFO     btc_app.GraphGenerator:graph_generator.py:34 Starting graph generation from tests\_tmp\ccef9859-98ac-4c0d-bfa1-ab98b4c50728\unused.json
-INFO     btc_app.GraphGenerator:graph_generator.py:72 Generated BTC graph with 3 points at tests\_tmp\ccef9859-98ac-4c0d-bfa1-ab98b4c50728\bitcoin_graph.png
