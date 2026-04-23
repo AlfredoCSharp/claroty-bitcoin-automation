@@ -18,23 +18,24 @@ from utils.file_handler import FileHandler
 )
 def test_service_persists_multiple_live_records_with_the_real_file_handler(temp_dir, live_btc_payload) -> None:
     file_handler = FileHandler(output_file=temp_dir / "btc_prices.json")
-    now_values = iter([
-        datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
-        datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc),
-    ])
+    first_scheduled_at = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    second_scheduled_at = datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc)
+    collected_at = datetime(2026, 4, 22, 10, 1, 5, tzinfo=timezone.utc)
     service = BTCService(
         client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=file_handler,
-        now_provider=lambda: next(now_values),
+        now_provider=lambda: collected_at,
     )
 
-    first_record = service.collect_single_record()
+    first_record = service.collect_single_record(scheduled_at=first_scheduled_at)
     service.save_record(first_record)
-    second_record = service.collect_single_record()
+    second_record = service.collect_single_record(scheduled_at=second_scheduled_at)
     service.save_record(second_record)
 
     loaded_records = file_handler.load_records()
 
     assert len(loaded_records) == 2
+    assert loaded_records[0].scheduled_at == first_scheduled_at
+    assert loaded_records[1].scheduled_at == second_scheduled_at
     assert loaded_records[0].price_usd > 0
     assert loaded_records[1].price_usd > 0
