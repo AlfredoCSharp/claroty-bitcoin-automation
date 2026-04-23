@@ -38,8 +38,15 @@ claroty-bitcoin-automation/
 |   |   `-- test_main_workflow.py
 |   |-- integration/
 |   |   |-- test_file_handler_graph_integration.py
-|   |   |-- test_local_pipeline_integration.py
-|   |   `-- test_service_file_handler_integration.py
+|   |-- live/
+|   |   |-- test_api_client_live.py
+|   |   |-- test_api_connectivity.py
+|   |   |-- test_bitcoin_service_live.py
+|   |   |-- test_live_smoke.py
+|   |   |-- test_local_pipeline_live.py
+|   |   |-- test_manual_e2e.py
+|   |   |-- test_real_email.py
+|   |   `-- test_service_file_handler_live.py
 |   |-- stress/
 |   |   `-- test_local_pipeline_stress.py
 |   |-- unit/
@@ -228,27 +235,22 @@ Each JSON entry looks like this:
 
 The project uses a test pyramid:
 
-- `tests/unit`: focused tests for individual modules; API-facing unit tests use the live Coinbase API by default
-- `tests/integration`: local component collaboration using real files and real internal interactions, with live Coinbase data for API-facing paths
-- `tests/e2e`: full workflow execution through `main(argv=...)`, using the live Coinbase API by default
-- `tests/test_smoke.py`: fast, high-signal smoke coverage using the real Coinbase API plus local persistence/graph generation
-- `tests/test_e2e_manual.py`: explicit manual end-to-end coverage for the real production-like workflow
+- `tests/unit`: deterministic tests for individual modules using mocks, stubs, local files, or fixed data
+- `tests/integration`: deterministic local component collaboration using real files and real internal interactions
+- `tests/e2e`: workflow execution through `main(argv=...)` with external boundaries controlled unless marked live
+- `tests/live`: opt-in real external dependency checks, including live Coinbase API, real smoke coverage, and real SMTP/manual scenarios
 - `tests/stress`: opt-in repeated local workload tests for collection, persistence, and graph generation
 
-Mock-data tests are still kept for debugging and failure-path simulation, and they run by default alongside the live-path tests so positive and negative flows are both exercised in normal test runs.
+Mock-data tests are kept for debugging and failure-path simulation. Live tests are clearly marked with `live`/`live_api` and can be excluded from daily deterministic runs.
 
 This gives fast feedback at the bottom, stronger component confidence in the middle, and realistic workflow coverage at the top.
 
 The assignment-oriented root test files are:
 
 - `tests/test_api_unit.py`
-- `tests/test_api_integration.py`
 - `tests/test_service_unit.py`
 - `tests/test_file_handler_unit.py`
 - `tests/test_graph_unit.py`
-- `tests/test_email_integration.py`
-- `tests/test_smoke.py`
-- `tests/test_e2e_manual.py`
 - `tests/test_regression.py`
 
 ## Test Run Artifacts
@@ -276,44 +278,111 @@ That folder contains the reproducible output for the run, including:
 
 ## Run Tests
 
-### Run the full suite
+### Raw pytest CLI options
+
+These project-specific options are registered in `tests/conftest.py` and can be passed directly to `python -m pytest`:
+
+| Option | Purpose |
+| --- | --- |
+| `--disable-results-email` | Prevents the post-run pytest results email, even when SMTP settings are configured. |
+| `--run-stress` | Allows tests marked `stress` to run. Stress tests are skipped without this flag. |
+| `--run-manual` | Allows tests marked `manual` to run without selecting a manual path directly. |
+| `--include-mock-data` | Legacy compatibility flag. Mock-data tests run by marker selection now. |
+| `--test-iterations N` | Iteration count for configurable stress-style tests. Default: `5`. |
+| `--test-duration-seconds N` | Optional duration budget for configurable loop tests. Default: `0`. |
+| `--test-sleep-interval N` | Optional sleep interval for configurable tests. Default: `0`. |
+| `--live-workflow-duration-seconds N` | Duration for the configurable live assignment workflow test. Default: `5` for direct pytest. |
+| `--live-workflow-interval-seconds N` | Collection interval for the configurable live assignment workflow test. Default: `1` for direct pytest. |
+
+The standard pytest options also work, including `-m`, `-k`, `--collect-only`, `--html`, `--self-contained-html`, `--cov`, and `--cov-report`.
+
+### Markers
+
+Markers are registered in `pytest.ini`:
+
+- `unit`: deterministic focused tests
+- `integration`: deterministic local component collaboration
+- `e2e`: workflow tests through `main(argv=...)`
+- `live`: real external services or production-like side effects
+- `email`: email composition, invocation, or real SMTP delivery
+- `smoke`: lightweight high-signal validation
+- `manual`: explicit opt-in production-like workflows
+- `stress`: repeated or longer-running tests
+- `assignment_live`: configurable long-running live assignment workflow
+- `live_api`: real Coinbase API calls
+- `mock_data`: mocked API responses or simulated external failures
+
+### Recommended deterministic run
+
+Use this for normal development when you do not want live API calls, real email, manual tests, or stress tests:
+
+```bash
+python -m pytest -m "not live and not stress and not manual" --disable-results-email
+```
+
+### Full default pytest run
 
 ```bash
 python -m pytest
 ```
 
-```powershell
-python scripts/run_tests.py
-```
+This runs the collected suite, including non-manual live tests. Tests marked `stress` and `manual` are skipped by policy unless explicitly enabled. Live tests skip cleanly if Coinbase or SMTP requirements are unavailable.
 
-By default, the API-facing tests in the suite call the real Coinbase BTC spot-price endpoint.
-When SMTP settings are configured, the test run also emails the results summary, plus the generated report artifacts, to `EMAIL_RECEIVER`.
+When SMTP settings are configured, pytest can send a post-run results email to `EMAIL_RECEIVER`. Add `--disable-results-email` to prevent that.
 
-### Recommended daily-development run
+### Run only unit tests
 
 ```bash
-pytest -v -m "not integration and not e2e and not manual"
+python -m pytest -m "unit and not live" --disable-results-email
 ```
 
-### Run only integration tests
+### Run only local integration tests
 
 ```bash
-pytest -v -m integration
+python -m pytest -m "integration and not live" --disable-results-email
+```
+
+### Run only e2e tests without live/manual scenarios
+
+```bash
+python -m pytest -m "e2e and not live and not manual" --disable-results-email
+```
+
+### Run live API tests
+
+```bash
+python -m pytest -m "live and live_api" --disable-results-email
 ```
 
 ### Run smoke coverage
 
 ```bash
-pytest -v -m smoke
+python -m pytest -m smoke --disable-results-email
 ```
 
-### Run explicit manual E2E coverage
+### Run real email/manual coverage
+
+Manual tests are skipped unless selected with the `manual` marker, a manual test path, or `--run-manual`.
 
 ```bash
-pytest -v -m "e2e and manual" -s
+python -m pytest -m "manual" --run-manual -s --disable-results-email
 ```
 
-Manual tests are skipped unless they are explicitly selected with the `manual` marker, a manual test path, or `--run-manual`.
+Real SMTP delivery requires `EMAIL_SENDER`, `EMAIL_PASSWORD`, `EMAIL_RECEIVER`, `SMTP_SERVER`, and `SMTP_PORT`.
+
+### Run stress tests
+
+```bash
+python -m pytest -m stress --run-stress --test-iterations 25 --test-duration-seconds 2 --test-sleep-interval 0.01 --disable-results-email
+```
+
+### Run mock-data tests
+
+```bash
+python -m pytest -m mock_data --disable-results-email
+```
+
+These tests simulate API failures, invalid JSON, retry conditions, and other edge cases that cannot be reproduced reliably with the live API.
 
 ### Run the configurable live assignment workflow test
 
@@ -325,126 +394,87 @@ This is the customer-facing live API scenario that:
 - generates the BPI graph after the run finishes
 - validates that the rich HTML email report includes the max Bitcoin price and generated graph
 
-Run the exact one-hour workflow:
+Run the exact one-hour workflow directly with pytest:
 
 ```powershell
-python scripts/run_tests.py --live-assignment-test --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60
+python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60 --disable-results-email
 ```
 
 Run a shorter live verification for 90 seconds:
 
 ```powershell
-python scripts/run_tests.py --live-assignment-test --live-workflow-duration-seconds 90 --live-workflow-interval-seconds 30
-```
-
-Run the same test directly with pytest:
-
-```powershell
-python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60
+python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email --live-workflow-duration-seconds 90 --live-workflow-interval-seconds 30 --disable-results-email
 ```
 
 You can set the duration to any number of seconds, from short smoke checks to multi-day runs.
 
-### Run only unit tests
-
-```bash
-python -m pytest -m unit
-```
+### Run a specific test file or function
 
 ```powershell
-python scripts/run_tests.py --layer unit
-```
-
-### Run only integration tests
-
-```bash
-python -m pytest -m integration
-```
-
-```powershell
-python scripts/run_tests.py --layer integration
-```
-
-### Run only end-to-end tests
-
-```bash
-python -m pytest -m e2e
-```
-
-### Run only manual tests explicitly
-
-```bash
-python -m pytest -m manual --run-manual -s
-```
-
-```powershell
-python scripts/run_tests.py --layer e2e
-```
-
-### Run only stress tests
-
-```bash
-python -m pytest --run-stress -m stress
-```
-
-```powershell
-python scripts/run_tests.py --layer stress
-```
-
-### Run mock-data tests explicitly by marker
-
-```bash
-python -m pytest -m mock_data
-```
-
-```powershell
-python scripts/run_tests.py --mock-data-only
-```
-
-These tests simulate API failures, invalid JSON, retry conditions, and other edge cases that cannot be reproduced reliably with the live API.
-
-### Run a specific test file
-
-```powershell
-python scripts/run_tests.py --file tests/unit/test_api_client.py
-```
-
-### Run a specific test function
-
-```powershell
-python scripts/run_tests.py --file tests/e2e/test_main_workflow.py --function test_main_success_flow_uses_real_local_files_and_graphs
+python -m pytest tests/unit/test_graph_generator.py --disable-results-email
+python -m pytest tests/unit/test_graph_generator.py::test_graph_generator_buckets_by_scheduled_second_and_preserves_missing_seconds --disable-results-email
 ```
 
 ### Run tests by keyword
 
 ```powershell
-python scripts/run_tests.py --keyword graph
+python -m pytest -k graph --disable-results-email
 ```
 
 ### Run with coverage
 
+Coverage requires `pytest-cov`.
+
 ```powershell
-python scripts/run_tests.py --coverage
+python -m pytest -m "not live and not stress and not manual" --disable-results-email --cov=. --cov-report=term-missing
 ```
 
-### Run with artifact folder enabled
+### Helper runner commands
+
+The helper runner wraps pytest and creates a timestamped `test_runs/YYYY-MM-DD_HH-MM-SS/` artifact folder.
+
+These flags belong to `python scripts/run_tests.py`, not directly to pytest:
+
+- `--layer all|unit|integration|e2e|stress`
+- `--file PATH`
+- `--function TEST_NAME`
+- `--keyword EXPR`
+- `--live-assignment-test`
+- `--coverage`
+- `--use-mock-data`
+- `--mock-data-only`
+- `--no-html`
+- `--no-artifacts`
+- `--test-iterations N`
+- `--test-duration-seconds N`
+- `--test-sleep-interval N`
+- `--live-workflow-duration-seconds N`
+- `--live-workflow-interval-seconds N`
+
+Common helper-runner examples:
 
 ```powershell
 python scripts/run_tests.py
-```
-
-### Control iterations, duration, and sleep for configurable tests
-
-```powershell
+python scripts/run_tests.py --layer unit
+python scripts/run_tests.py --layer integration
+python scripts/run_tests.py --layer e2e
+python scripts/run_tests.py --layer stress
+python scripts/run_tests.py --mock-data-only
+python scripts/run_tests.py --file tests/unit/test_api_client.py
+python scripts/run_tests.py --keyword graph
+python scripts/run_tests.py --coverage
 python scripts/run_tests.py --layer stress --test-iterations 25 --test-duration-seconds 2 --test-sleep-interval 0.01
+python scripts/run_tests.py --live-assignment-test --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60
 ```
 
-The same settings can also be provided through environment variables:
+The configurable settings can also be provided through environment variables:
 
 ```powershell
 $env:TEST_ITERATIONS="25"
 $env:TEST_DURATION_SECONDS="2"
 $env:TEST_SLEEP_INTERVAL="0.01"
+$env:LIVE_WORKFLOW_DURATION_SECONDS="90"
+$env:LIVE_WORKFLOW_INTERVAL_SECONDS="30"
 python -m pytest --run-stress -m stress
 ```
 
@@ -470,7 +500,7 @@ Note:
 
 - Not every unit test needs the live API. Purely local units such as the domain model, file handling, graph generation, and email composition still test local behavior directly.
 - The live-API tests preflight against Coinbase and skip cleanly if the network is unavailable.
-- Real SMTP delivery is still not used in the automated test suite. Email sending remains controlled in tests to avoid accidental mail delivery during repeated runs.
+- Real SMTP delivery is only used by explicit live/manual email tests. Deterministic tests verify email composition and sender invocation with mocked SMTP.
 - Real email delivery is available in the application run path through `python main.py ...`, using the values from `.env`.
 - Real pytest run-summary email delivery is available in the direct `python -m pytest` path, using the same `.env` SMTP settings, unless you disable it.
 
@@ -515,7 +545,7 @@ These commands are useful for take-home assignment submission:
 ### Terminal coverage summary
 
 ```bash
-python -m pytest --cov=. --cov-report=term-missing
+python -m pytest -m "not live and not stress and not manual" --disable-results-email --cov=. --cov-report=term-missing
 ```
 
 ```powershell
@@ -531,7 +561,7 @@ python scripts/run_tests.py --coverage --mock-data-only
 ### HTML coverage report
 
 ```bash
-python -m pytest --cov=. --cov-report=html
+python -m pytest -m "not live and not stress and not manual" --disable-results-email --cov=. --cov-report=html
 ```
 
 With the helper runner, the HTML coverage report is stored under the timestamped run folder:
@@ -543,9 +573,9 @@ python scripts/run_tests.py --coverage
 ### Coverage for one test layer
 
 ```bash
-python -m pytest -m unit --cov=. --cov-report=term-missing
-python -m pytest -m integration --cov=. --cov-report=term-missing
-python -m pytest -m e2e --cov=. --cov-report=term-missing
+python -m pytest -m "unit and not live" --disable-results-email --cov=. --cov-report=term-missing
+python -m pytest -m "integration and not live" --disable-results-email --cov=. --cov-report=term-missing
+python -m pytest -m "e2e and not live and not manual" --disable-results-email --cov=. --cov-report=term-missing
 ```
 
 ## Key Improvements
@@ -563,13 +593,14 @@ python -m pytest -m e2e --cov=. --cov-report=term-missing
 
 ```bash
 python main.py --duration 1 --interval 5
-python -m pytest
-python -m pytest -m unit
-python -m pytest -m integration
-python -m pytest -m e2e
-python -m pytest --run-stress -m stress
-python -m pytest --cov=. --cov-report=term-missing
+python -m pytest -m "not live and not stress and not manual" --disable-results-email
+python -m pytest -m "unit and not live" --disable-results-email
+python -m pytest -m "integration and not live" --disable-results-email
+python -m pytest -m "e2e and not live and not manual" --disable-results-email
+python -m pytest -m "live and live_api" --disable-results-email
+python -m pytest -m stress --run-stress --disable-results-email
+python -m pytest -m "not live and not stress and not manual" --disable-results-email --cov=. --cov-report=term-missing
 python scripts/run_tests.py --coverage
-python -m pytest -m mock_data
+python -m pytest -m mock_data --disable-results-email
 python scripts/run_tests.py --mock-data-only
 ```
