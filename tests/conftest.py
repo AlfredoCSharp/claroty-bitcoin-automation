@@ -653,16 +653,19 @@ def _get_log_file_path(config: pytest.Config) -> Path | None:
     return candidate
 
 
-def _send_results_email(config: pytest.Config, exitstatus: int) -> None:
-    terminal_reporter = config.pluginmanager.getplugin("terminalreporter")
-    summary = _build_test_results_summary(config, exitstatus)
-    summary_path = _write_test_results_summary_artifact(config, summary)
+def _send_results_email(
+    config: pytest.Config,
+    exitstatus: int,
+    summary: dict[str, Any],
+    summary_path: Path,
+) -> dict[str, str]:
     btc_artifacts = getattr(config, "_pytest_btc_artifacts", {}) or {}
     graph_path = btc_artifacts.get("graph_path")
     if not graph_path or not Path(graph_path).exists():
-        if terminal_reporter:
-            terminal_reporter.write_line("Results email not sent: BTC graph was not generated for this run.", yellow=True)
-        return
+        return {
+            "status": "not_sent",
+            "message": "Results email not sent: BTC graph was not generated for this run.",
+        }
 
     attachments = [Path(graph_path), summary_path]
 
@@ -685,17 +688,22 @@ def _send_results_email(config: pytest.Config, exitstatus: int) -> None:
             attachment_paths=[str(path) for path in attachments],
         )
     except EmailConfigurationError as exc:
-        if terminal_reporter:
-            terminal_reporter.write_line(f"Results email not sent: {exc}", yellow=True)
+        return {
+            "status": "not_sent",
+            "message": f"Results email not sent: {exc}",
+        }
     except EmailDeliveryError as exc:
-        if terminal_reporter:
-            terminal_reporter.write_line(f"Results email failed: {exc}", red=True)
+        return {
+            "status": "failed",
+            "message": f"Results email failed: {exc}",
+        }
     else:
-        if terminal_reporter:
-            terminal_reporter.write_line(
-                f"Results email sent to {os.getenv('EMAIL_RECEIVER', 'configured recipient')}",
-                green=True,
-            )
+        recipient = os.getenv("EMAIL_RECEIVER", "configured recipient")
+        return {
+            "status": "sent",
+            "message": f"Results email sent to {recipient}",
+            "recipient": recipient,
+        }
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -905,7 +913,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     global _PYTEST_BTC_SUMMARY_HTML
-    terminal_reporter = session.config.pluginmanager.getplugin("terminalreporter")
+    session.config._btc_exitstatus = exitstatus
 
     with _suppress_app_console_logs():
         collector = getattr(session.config, "_pytest_btc_collector", None)
@@ -965,15 +973,27 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             "</section>"
         )
 
+        summary_path = _write_test_results_summary_artifact(session.config, summary)
         html_report_path = _get_html_report_path(session.config)
-        if terminal_reporter and html_report_path is not None:
-            terminal_reporter.write_line(
-                f"HTML report available at {html_report_path.resolve()}",
-                green=True,
+        email_result = {
+            "status": "disabled",
+            "message": "Results email disabled for this run.",
+        }
+        if _should_send_results_email_for_run(session.config):
+            email_result = _send_results_email(
+                session.config,
+                exitstatus,
+                summary,
+                summary_path,
             )
 
-        if _should_send_results_email_for_run(session.config):
-            _send_results_email(session.config, exitstatus)
+        session.config._btc_terminal_summary = {
+            "summary": summary,
+            "summary_path": str(summary_path.resolve()),
+            "html_report_path": str(html_report_path.resolve()) if html_report_path else "Not available",
+            "email_result": email_result,
+            "btc_artifacts": btc_artifacts,
+        }
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -1033,6 +1053,54 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.name,
         )
     )
+
+
+def _write_final_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Config) -> None:
+    payload = getattr(config, "_btc_terminal_summary", None)
+    if not payload:
+        return
+
+    summary = payload["summary"]
+    email_result = payload["email_result"]
+    btc_artifacts = payload.get("btc_artifacts", {}) or {}
+    status = "PASSED" if exitstatus == 0 else "FAILED"
+    duration_display = _format_duration_for_email(float(summary["duration_seconds"]))
+    result_counts = (
+        f"passed={summary['passed']} | failed={summary['failed']} | "
+        f"errors={summary['errors']} | skipped={summary['skipped']} | "
+        f"deselected={summary['deselected']}"
+    )
+
+    terminalreporter.ensure_newline()
+    terminalreporter.write_sep("=", "BITCOIN AUTOMATION TEST RUN SUMMARY", green=exitstatus == 0, red=exitstatus != 0)
+    terminalreporter.write_line(f"Status: {status}", green=exitstatus == 0, red=exitstatus != 0)
+    terminalreporter.write_line(f"Results: {result_counts}")
+    terminalreporter.write_line(f"Duration: {duration_display}")
+    terminalreporter.write_line(f"HTML report: {payload['html_report_path']}", green=True)
+    terminalreporter.write_line(f"Summary JSON: {payload['summary_path']}")
+
+    graph_path = btc_artifacts.get("graph_path")
+    if graph_path:
+        terminalreporter.write_line(f"BTC graph: {Path(graph_path).resolve()}")
+
+    email_message = email_result.get("message", "Results email status unavailable.")
+    email_status = email_result.get("status")
+    terminalreporter.write_line(
+        email_message,
+        green=email_status == "sent",
+        yellow=email_status in {"not_sent", "disabled"},
+        red=email_status == "failed",
+    )
+    terminalreporter.write_sep("=", "END OF TEST RUN", green=exitstatus == 0, red=exitstatus != 0)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    terminal_reporter = config.pluginmanager.getplugin("terminalreporter")
+    if terminal_reporter is None:
+        return
+
+    exitstatus = int(getattr(config, "_btc_exitstatus", 1))
+    _write_final_terminal_summary(terminal_reporter, exitstatus, config)
 
 
 @pytest.hookimpl(hookwrapper=True)
