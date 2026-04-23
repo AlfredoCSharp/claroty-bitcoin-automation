@@ -58,7 +58,7 @@ class FakeSMTP:
     action="Run main.main() for a one-minute collection window using the live API, real local files, a real graph generator, and a fake SMTP transport.",
     expected_result="The workflow should exit successfully, create the JSON file, create the graph file, write the run summary, and send at least one email message.",
 )
-def test_main_workflow_completes_happy_path_with_real_files_graph_and_email(
+def test_main_happy_path(
     temp_dir,
     live_btc_payload,
     monkeypatch: pytest.MonkeyPatch,
@@ -121,7 +121,7 @@ def test_main_workflow_completes_happy_path_with_real_files_graph_and_email(
     action="Run main.main() while the API request layer raises a network exception during collection.",
     expected_result="The workflow should raise BTCServiceError and still write the run summary artifact for troubleshooting.",
 )
-def test_main_workflow_writes_run_summary_when_collection_fails(
+def test_main_collection_failure_summary(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -153,7 +153,7 @@ def test_main_workflow_writes_run_summary_when_collection_fails(
     action="Run main.main() with successful collection data but replace the graph generator with a failing implementation.",
     expected_result="The workflow should raise the graph-generation error and still persist the run summary artifact.",
 )
-def test_main_workflow_writes_run_summary_when_graph_generation_fails(
+def test_main_graph_failure_summary(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -199,7 +199,7 @@ def test_main_workflow_writes_run_summary_when_graph_generation_fails(
     action="Call the live Coinbase spot-price endpoint repeatedly through the real workflow, persist each BTC/USD sample to JSON at the configured interval, generate the BPI graph at the end of the run, and compose the rich HTML email report.",
     expected_result="The workflow should collect one or more live BTC/USD samples, persist them to JSON, generate the graph and graph metadata, and produce an email whose HTML shows the max Bitcoin price and generated graph in the top section.",
 )
-def test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email(
+def test_live_assignment_workflow(
     temp_dir,
     live_workflow_duration_seconds: float,
     live_workflow_interval_seconds: float,

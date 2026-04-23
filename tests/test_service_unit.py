@@ -11,7 +11,7 @@ from models.btc_price_record import BTCPriceRecord
 
 
 @pytest.mark.unit
-def test_collect_single_record_returns_domain_record_with_injected_timestamp(sample_coinbase_payload) -> None:
+def test_collect_record_fixed_time(sample_coinbase_payload) -> None:
     client = Mock()
     client.get_spot_price_payload.return_value = sample_coinbase_payload
     fixed_now = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
@@ -25,7 +25,7 @@ def test_collect_single_record_returns_domain_record_with_injected_timestamp(sam
 
 
 @pytest.mark.unit
-def test_service_wraps_client_failures_during_collection() -> None:
+def test_service_wraps_client_failure() -> None:
     client = Mock()
     client.get_spot_price_payload.side_effect = BTCClientError("boom")
     service = BTCService(client=client, file_handler=Mock())
@@ -35,7 +35,7 @@ def test_service_wraps_client_failures_during_collection() -> None:
 
 
 @pytest.mark.unit
-def test_service_save_record_delegates_to_persistence(sample_btc_record) -> None:
+def test_service_save_delegates(sample_btc_record) -> None:
     file_handler = Mock()
     file_handler.append_record = Mock()
     service = BTCService(client=Mock(), file_handler=file_handler)

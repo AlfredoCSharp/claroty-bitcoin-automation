@@ -18,7 +18,7 @@ from utils.file_handler import FileHandler
     action="Run the main collection loop for one minute with a thirty-second interval using mocked time, service, logger, and sleep dependencies.",
     expected_result="The loop should collect two records, save each one, sleep between cycles, and log the waiting message.",
 )
-def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
+def test_collection_loop_saves_records() -> None:
     record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -54,7 +54,7 @@ def test_collection_loop_collects_and_saves_records_for_each_interval() -> None:
     action="Run the collection loop with an interval of zero seconds using mocked service and timing helpers.",
     expected_result="The loop should collect one record and complete without calling the sleep function.",
 )
-def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
+def test_collection_loop_no_sleep() -> None:
     record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -84,7 +84,7 @@ def test_collection_loop_does_not_sleep_when_interval_is_zero_seconds() -> None:
     action="Run the collection loop once against the live API with zero interval and a real FileHandler output path.",
     expected_result="The loop should return one timezone-aware record with a positive price and should not sleep between iterations.",
 )
-def test_collection_loop_collects_one_live_api_record_without_sleeping(temp_dir, live_btc_payload) -> None:
+def test_collection_loop_live_once(temp_dir, live_btc_payload) -> None:
     service = BTCService(
         client=BTCClient(max_retries=2, retry_delay_seconds=1),
         file_handler=FileHandler(output_file=temp_dir / "run_collection_live.json"),
@@ -114,6 +114,6 @@ def test_collection_loop_collects_one_live_api_record_without_sleeping(temp_dir,
     action="Call main.run_collection() with a duration of zero minutes.",
     expected_result="The function should raise ValueError indicating that duration_minutes must be positive.",
 )
-def test_collection_loop_rejects_non_positive_duration_minutes() -> None:
+def test_collection_loop_rejects_duration() -> None:
     with pytest.raises(ValueError, match="duration_minutes"):
         main.run_collection(service=Mock(), duration_minutes=0, interval_seconds=1, logger=Mock())

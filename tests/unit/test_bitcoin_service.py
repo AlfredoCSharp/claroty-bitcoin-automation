@@ -16,7 +16,7 @@ from models.btc_price_record import BTCPriceRecord
     action="Load one existing BTCPriceRecord from the file handler mock and save a second valid BTCPriceRecord through BTCService.save_record().",
     expected_result="The service should persist both records in order and call save_records() exactly once.",
 )
-def test_service_save_record_appends_a_new_domain_record_to_existing_history() -> None:
+def test_service_save_appends() -> None:
     existing_record = BTCPriceRecord(
         timestamp=datetime(2026, 4, 19, 10, 0, 0, tzinfo=timezone.utc),
         price_usd=50000.0,
@@ -41,7 +41,7 @@ def test_service_save_record_appends_a_new_domain_record_to_existing_history() -
     action="Pass a plain dictionary into BTCService.save_record() instead of a BTCPriceRecord instance.",
     expected_result="The service should raise a TypeError that clearly states a BTCPriceRecord is required.",
 )
-def test_service_save_record_rejects_non_domain_objects() -> None:
+def test_service_rejects_non_record() -> None:
     service = BTCService(client=Mock(), file_handler=Mock())
 
     with pytest.raises(TypeError, match="BTCPriceRecord"):
@@ -54,7 +54,7 @@ def test_service_save_record_rejects_non_domain_objects() -> None:
     action="Force BTCClient.get_spot_price_payload() to raise BTCClientError and call BTCService.collect_single_record().",
     expected_result="The service should log the collection attempt and raise BTCServiceError with the wrapped failure context.",
 )
-def test_service_collect_single_record_wraps_client_errors_and_logs_context(
+def test_service_collect_wraps_errors(
     caplog: pytest.LogCaptureFixture,
     attach_caplog,
 ) -> None:

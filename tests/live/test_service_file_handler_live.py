@@ -16,7 +16,7 @@ from utils.file_handler import FileHandler
     action="Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.",
     expected_result="The persisted JSON should load back as two BTCPriceRecord objects with positive prices.",
 )
-def test_service_persists_multiple_live_records_with_the_real_file_handler(temp_dir, live_btc_payload) -> None:
+def test_live_service_persists_records(temp_dir, live_btc_payload) -> None:
     file_handler = FileHandler(output_file=temp_dir / "btc_prices.json")
     first_scheduled_at = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
     second_scheduled_at = datetime(2026, 4, 22, 10, 1, 0, tzinfo=timezone.utc)

@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -20,7 +21,7 @@ from models.btc_price_record import BTCPriceRecord
 from utils.email_sender import EmailConfigurationError, EmailDeliveryError, EmailSender
 from utils.file_handler import FileHandler
 from utils.graph_generator import GraphGenerator
-from utils.logger import APP_LOGGER_NAME
+from utils.logger import APP_LOGGER_NAME, CONSOLE_HANDLER_NAME
 
 
 REPORT_ARTIFACTS_DIR = Path("report_artifacts")
@@ -38,6 +39,28 @@ TYPE_ORDER = {
 _CURRENT_TERMINAL_SECTION: str | None = None
 _PYTEST_BTC_SUMMARY_HTML = ""
 DEFAULT_PYTEST_BTC_COLLECTION_INTERVAL_SECONDS = 10.0
+
+
+@contextmanager
+def _suppress_app_console_logs():
+    """Keep pytest's end-of-run summary readable while preserving file logging."""
+
+    app_logger = logging.getLogger(APP_LOGGER_NAME)
+    console_handlers = [
+        handler
+        for handler in app_logger.handlers
+        if getattr(handler, "name", "") == CONSOLE_HANDLER_NAME
+    ]
+    previous_levels = [handler.level for handler in console_handlers]
+
+    for handler in console_handlers:
+        handler.setLevel(logging.CRITICAL + 1)
+
+    try:
+        yield
+    finally:
+        for handler, previous_level in zip(console_handlers, previous_levels):
+            handler.setLevel(previous_level)
 
 
 class PytestBTCSessionCollector:
@@ -884,72 +907,73 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     global _PYTEST_BTC_SUMMARY_HTML
     terminal_reporter = session.config.pluginmanager.getplugin("terminalreporter")
 
-    collector = getattr(session.config, "_pytest_btc_collector", None)
-    if collector is not None:
-        collector.stop()
-        session.config._pytest_btc_artifacts = collector.build_artifacts()
-    else:
-        # When live collection is disabled/unavailable, still try to generate a graph
-        # from an offline dataset (see PytestBTCSessionCollector.build_artifacts).
-        session.config._pytest_btc_artifacts = PytestBTCSessionCollector(
-            output_dir=_get_results_email_dir(),
-            interval_seconds=_get_pytest_btc_collection_interval_seconds(),
-        ).build_artifacts()
+    with _suppress_app_console_logs():
+        collector = getattr(session.config, "_pytest_btc_collector", None)
+        if collector is not None:
+            collector.stop()
+            session.config._pytest_btc_artifacts = collector.build_artifacts()
+        else:
+            # When live collection is disabled/unavailable, still try to generate a graph
+            # from an offline dataset (see PytestBTCSessionCollector.build_artifacts).
+            session.config._pytest_btc_artifacts = PytestBTCSessionCollector(
+                output_dir=_get_results_email_dir(),
+                interval_seconds=_get_pytest_btc_collection_interval_seconds(),
+            ).build_artifacts()
 
-    summary = _build_test_results_summary(session.config, exitstatus)
-    btc_artifacts = getattr(session.config, "_pytest_btc_artifacts", {}) or {}
-    max_price_display = _format_max_btc_price(btc_artifacts.get("max_price"))
-    samples_display = str(btc_artifacts.get("records_collected", 0))
-    peak_time = str(btc_artifacts.get("max_price_timestamp") or "Not available")
-    graph_path = btc_artifacts.get("graph_path")
-    graph_html = "<p class='btc-run-card__note'>No graph was generated for this pytest run.</p>"
-    if graph_path and Path(graph_path).exists():
-        import base64
+        summary = _build_test_results_summary(session.config, exitstatus)
+        btc_artifacts = getattr(session.config, "_pytest_btc_artifacts", {}) or {}
+        max_price_display = _format_max_btc_price(btc_artifacts.get("max_price"))
+        samples_display = str(btc_artifacts.get("records_collected", 0))
+        peak_time = str(btc_artifacts.get("max_price_timestamp") or "Not available")
+        graph_path = btc_artifacts.get("graph_path")
+        graph_html = "<p class='btc-run-card__note'>No graph was generated for this pytest run.</p>"
+        if graph_path and Path(graph_path).exists():
+            import base64
 
-        encoded_graph = base64.b64encode(Path(graph_path).read_bytes()).decode("ascii")
-        graph_html = (
-            "<div class='btc-run-card__graph'>"
-            "<div class='btc-run-card__graph-label'>Bitcoin Price Graph</div>"
-            f"<img src='data:image/png;base64,{encoded_graph}' alt='Bitcoin price graph for pytest session'>"
+            encoded_graph = base64.b64encode(Path(graph_path).read_bytes()).decode("ascii")
+            graph_html = (
+                "<div class='btc-run-card__graph'>"
+                "<div class='btc-run-card__graph-label'>Bitcoin Price Graph</div>"
+                f"<img src='data:image/png;base64,{encoded_graph}' alt='Bitcoin price graph for pytest session'>"
+                "</div>"
+            )
+
+        warning_html = ""
+        if btc_artifacts.get("error"):
+            warning_html = (
+                f"<p class='btc-run-card__note'>Collection warning: "
+                f"{escape(str(btc_artifacts['error']))}</p>"
+            )
+
+        _PYTEST_BTC_SUMMARY_HTML = (
+            "<section class='btc-run-card'>"
+            "<div class='btc-run-card__content'>"
+            "<div class='btc-run-card__stats'>"
+            "<div class='btc-run-card__eyebrow'>Pytest BTC Session Window</div>"
+            "<h2>Bitcoin prices captured while tests were running</h2>"
+            f"<p class='btc-run-card__copy'>Run window: {escape(summary['started_at'])} to {escape(summary['finished_at'])}.</p>"
+            "<div class='btc-run-card__stat-grid'>"
+            f"<div class='btc-run-card__stat'><span>Max BTC price</span><strong>{escape(max_price_display)}</strong></div>"
+            f"<div class='btc-run-card__stat'><span>Samples collected</span><strong>{escape(samples_display)}</strong></div>"
+            f"<div class='btc-run-card__stat'><span>Peak recorded at</span><strong>{escape(peak_time)}</strong></div>"
+            f"<div class='btc-run-card__stat'><span>Duration</span><strong>{escape(str(summary['duration_seconds']))} seconds</strong></div>"
             "</div>"
+            f"{warning_html}"
+            "</div>"
+            f"{graph_html}"
+            "</div>"
+            "</section>"
         )
 
-    warning_html = ""
-    if btc_artifacts.get("error"):
-        warning_html = (
-            f"<p class='btc-run-card__note'>Collection warning: "
-            f"{escape(str(btc_artifacts['error']))}</p>"
-        )
+        html_report_path = _get_html_report_path(session.config)
+        if terminal_reporter and html_report_path is not None:
+            terminal_reporter.write_line(
+                f"HTML report available at {html_report_path.resolve()}",
+                green=True,
+            )
 
-    _PYTEST_BTC_SUMMARY_HTML = (
-        "<section class='btc-run-card'>"
-        "<div class='btc-run-card__content'>"
-        "<div class='btc-run-card__stats'>"
-        "<div class='btc-run-card__eyebrow'>Pytest BTC Session Window</div>"
-        "<h2>Bitcoin prices captured while tests were running</h2>"
-        f"<p class='btc-run-card__copy'>Run window: {escape(summary['started_at'])} to {escape(summary['finished_at'])}.</p>"
-        "<div class='btc-run-card__stat-grid'>"
-        f"<div class='btc-run-card__stat'><span>Max BTC price</span><strong>{escape(max_price_display)}</strong></div>"
-        f"<div class='btc-run-card__stat'><span>Samples collected</span><strong>{escape(samples_display)}</strong></div>"
-        f"<div class='btc-run-card__stat'><span>Peak recorded at</span><strong>{escape(peak_time)}</strong></div>"
-        f"<div class='btc-run-card__stat'><span>Duration</span><strong>{escape(str(summary['duration_seconds']))} seconds</strong></div>"
-        "</div>"
-        f"{warning_html}"
-        "</div>"
-        f"{graph_html}"
-        "</div>"
-        "</section>"
-    )
-
-    html_report_path = _get_html_report_path(session.config)
-    if terminal_reporter and html_report_path is not None:
-        terminal_reporter.write_line(
-            f"HTML report available at {html_report_path.resolve()}",
-            green=True,
-        )
-
-    if _should_send_results_email_for_run(session.config):
-        _send_results_email(session.config, exitstatus)
+        if _should_send_results_email_for_run(session.config):
+            _send_results_email(session.config, exitstatus)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

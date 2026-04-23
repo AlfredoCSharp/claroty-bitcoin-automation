@@ -14,7 +14,7 @@ from utils.email_sender import EmailConfigurationError, EmailDeliveryError, Emai
     action="Send a report email through the SMTP mock using a generated PNG attachment and inspect the outbound message.",
     expected_result="The sender should start TLS, authenticate, send one message, attach the graph, and include the HTML checklist content in the email body.",
 )
-def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
+def test_email_html_attachment(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     json_output = temp_dir / "btc_prices.json"
@@ -60,7 +60,7 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
     action="Send a pytest-results email through the SMTP mock with JSON and HTML result artifacts attached.",
     expected_result="The sender should attach all supplied artifacts, include the pytest summary HTML body, and send one message successfully.",
 )
-def test_email_sender_sends_pytest_results_email_with_multiple_attachments(temp_dir) -> None:
+def test_email_pytest_results(temp_dir) -> None:
     graph = temp_dir / "pytest_btc_graph.png"
     graph.write_bytes(b"fake-png")
     summary_json = temp_dir / "pytest_results_summary.json"
@@ -107,7 +107,7 @@ def test_email_sender_sends_pytest_results_email_with_multiple_attachments(temp_
     action="Clear the required environment variables and call EmailSender.send_email() without any explicit SMTP configuration.",
     expected_result="The sender should raise EmailConfigurationError listing that required email configuration is missing.",
 )
-def test_email_sender_raises_configuration_error_when_required_settings_are_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_email_missing_config(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in ("EMAIL_SENDER", "EMAIL_PASSWORD", "EMAIL_RECEIVER", "SMTP_SERVER", "SMTP_PORT"):
         monkeypatch.delenv(key, raising=False)
 
@@ -128,7 +128,7 @@ def test_email_sender_raises_configuration_error_when_required_settings_are_miss
     action="Call EmailSender.send_email() with an attachment path that does not exist on disk.",
     expected_result="The sender should raise FileNotFoundError before attempting any SMTP interaction.",
 )
-def test_email_sender_raises_file_not_found_when_attachment_is_missing() -> None:
+def test_email_missing_attachment() -> None:
     sender = EmailSender(
         sender="sender@example.com",
         password="secret",
@@ -146,7 +146,7 @@ def test_email_sender_raises_file_not_found_when_attachment_is_missing() -> None
     action="Call EmailSender.send_email() with an empty subject string and a valid attachment path.",
     expected_result="The sender should raise ValueError indicating that the subject must not be empty.",
 )
-def test_email_sender_rejects_empty_subject_lines(temp_dir) -> None:
+def test_email_rejects_empty_subject(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     sender = EmailSender(
@@ -166,7 +166,7 @@ def test_email_sender_rejects_empty_subject_lines(temp_dir) -> None:
     action="Force the SMTP mock to fail during login while sending a valid report email.",
     expected_result="The sender should raise EmailDeliveryError so authentication failures are surfaced consistently.",
 )
-def test_email_sender_wraps_login_failures_as_delivery_errors(temp_dir) -> None:
+def test_email_wraps_login_failure(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     smtp_instance = MagicMock()
@@ -191,7 +191,7 @@ def test_email_sender_wraps_login_failures_as_delivery_errors(temp_dir) -> None:
     action="Force the SMTP mock to fail when sending the prepared email message.",
     expected_result="The sender should raise EmailDeliveryError so transport failures are surfaced consistently.",
 )
-def test_email_sender_wraps_send_failures_as_delivery_errors(temp_dir) -> None:
+def test_email_wraps_send_failure(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
     smtp_instance = MagicMock()
@@ -216,7 +216,7 @@ def test_email_sender_wraps_send_failures_as_delivery_errors(temp_dir) -> None:
     action="Force the first SMTP attempt to fail with a timeout-like disconnect and let the second attempt succeed.",
     expected_result="The sender should retry once, then deliver the message successfully without raising an error.",
 )
-def test_email_sender_retries_transient_timeout_failures(temp_dir) -> None:
+def test_email_retries_timeout(temp_dir) -> None:
     attachment = temp_dir / "graph.png"
     attachment.write_bytes(b"fake-png")
 
@@ -249,7 +249,7 @@ def test_email_sender_retries_transient_timeout_failures(temp_dir) -> None:
     action="Evaluate the pytest post-run email trigger for a collected run that includes e2e tests.",
     expected_result="The results email trigger should return true for e2e runs.",
 )
-def test_results_email_trigger_returns_true_for_e2e_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_results_email_for_e2e(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
     config = SimpleNamespace(
         option=SimpleNamespace(markexpr="", keyword=""),
@@ -267,7 +267,7 @@ def test_results_email_trigger_returns_true_for_e2e_runs(monkeypatch: pytest.Mon
     action="Evaluate the pytest post-run email trigger for a run started with no positional pytest arguments.",
     expected_result="The results email trigger should return true for the default `python -m pytest` invocation.",
 )
-def test_results_email_trigger_returns_true_for_default_no_args_run(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_results_email_for_default_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
     config = SimpleNamespace(
         option=SimpleNamespace(markexpr="", keyword=""),
@@ -285,7 +285,7 @@ def test_results_email_trigger_returns_true_for_default_no_args_run(monkeypatch:
     action="Evaluate the pytest post-run email trigger for a collected run that contains only unit tests.",
     expected_result="The results email trigger should return false for unit-only runs.",
 )
-def test_results_email_trigger_returns_false_for_unit_only_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_results_email_skips_unit_only(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DISABLE_TEST_RESULTS_EMAIL", raising=False)
     config = SimpleNamespace(
         option=SimpleNamespace(markexpr="", keyword=""),

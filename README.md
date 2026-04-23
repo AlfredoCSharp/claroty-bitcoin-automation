@@ -397,13 +397,13 @@ This is the customer-facing live API scenario that:
 Run the exact one-hour workflow directly with pytest:
 
 ```powershell
-python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60 --disable-results-email
+python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow --live-workflow-duration-seconds 3600 --live-workflow-interval-seconds 60 --disable-results-email
 ```
 
 Run a shorter live verification for 90 seconds:
 
 ```powershell
-python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email --live-workflow-duration-seconds 90 --live-workflow-interval-seconds 30 --disable-results-email
+python -m pytest tests/e2e/test_main_workflow.py::test_live_assignment_workflow --live-workflow-duration-seconds 90 --live-workflow-interval-seconds 30 --disable-results-email
 ```
 
 You can set the duration to any number of seconds, from short smoke checks to multi-day runs.
@@ -412,7 +412,7 @@ You can set the duration to any number of seconds, from short smoke checks to mu
 
 ```powershell
 python -m pytest tests/unit/test_graph_generator.py --disable-results-email
-python -m pytest tests/unit/test_graph_generator.py::test_graph_generator_buckets_by_scheduled_second_and_preserves_missing_seconds --disable-results-email
+python -m pytest tests/unit/test_graph_generator.py::test_graph_normalized_slots --disable-results-email
 ```
 
 ### Run tests by keyword

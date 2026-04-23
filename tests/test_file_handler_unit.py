@@ -10,7 +10,7 @@ from utils.file_handler import FileHandler, FileHandlerError
 
 
 @pytest.mark.unit
-def test_file_handler_creates_output_file_and_round_trips_records(temp_dir) -> None:
+def test_file_round_trip(temp_dir) -> None:
     output_path = temp_dir / "btc_prices.json"
     handler = FileHandler(output_file=output_path)
     record = BTCPriceRecord(
@@ -26,7 +26,7 @@ def test_file_handler_creates_output_file_and_round_trips_records(temp_dir) -> N
 
 
 @pytest.mark.unit
-def test_file_handler_appends_records_without_overwriting_previous_values(temp_dir) -> None:
+def test_file_append_preserves_records(temp_dir) -> None:
     output_path = temp_dir / "btc_prices.json"
     handler = FileHandler(output_file=output_path)
     first = BTCPriceRecord(
@@ -50,7 +50,7 @@ def test_file_handler_appends_records_without_overwriting_previous_values(temp_d
 
 
 @pytest.mark.unit
-def test_file_handler_raises_for_invalid_json(temp_dir) -> None:
+def test_file_invalid_json(temp_dir) -> None:
     output_path = temp_dir / "btc_prices.json"
     output_path.write_text("{not-valid-json", encoding="utf-8")
     handler = FileHandler(output_file=output_path)

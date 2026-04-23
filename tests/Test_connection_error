@@ -5,7 +5,7 @@ from api.bitcoin_client import BTCClient
 
 
 @requests.patch("api.bitcoin_client.requests.get")
-def test_get_current_price_raises_on_connection_error(mock_get):
+def test_connection_error(mock_get):
     mock_get.side_effect = requests.exceptions.ConnectionError("Connection failed")
 
     client = BTCClient()

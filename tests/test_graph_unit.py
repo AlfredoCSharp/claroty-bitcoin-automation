@@ -10,7 +10,7 @@ from utils.graph import GraphGenerator
 
 
 @pytest.mark.unit
-def test_graph_generator_creates_non_empty_png_from_multiple_points(temp_dir) -> None:
+def test_graph_png_multiple_points(temp_dir) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)
@@ -31,7 +31,7 @@ def test_graph_generator_creates_non_empty_png_from_multiple_points(temp_dir) ->
 
 
 @pytest.mark.unit
-def test_graph_generator_handles_minimal_valid_dataset(temp_dir) -> None:
+def test_graph_single_point(temp_dir) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)
@@ -46,7 +46,7 @@ def test_graph_generator_handles_minimal_valid_dataset(temp_dir) -> None:
 
 
 @pytest.mark.unit
-def test_graph_generator_raises_for_empty_dataset(temp_dir) -> None:
+def test_graph_empty_dataset(temp_dir) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)

@@ -14,7 +14,7 @@ from utils.graph_generator import GraphGenerator
     action="Persist unsorted BTC domain records to a real JSON file and then generate a graph from that same file using the real graph generator.",
     expected_result="The integration should create a non-empty graph PNG, create graph metadata, and return the configured output path.",
 )
-def test_file_handler_and_graph_generator_integrate_correctly_with_real_files(temp_dir) -> None:
+def test_file_graph_integration(temp_dir) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)

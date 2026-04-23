@@ -17,7 +17,7 @@ from utils.graph_generator import GraphGenerator
     action="Collect one live BTC record, save it through the real FileHandler, and generate a graph through the real GraphGenerator without sending email.",
     expected_result="The integration should create the JSON file, create the graph PNG, return the graph path, and allow the maximum stored price to be queried successfully.",
 )
-def test_local_pipeline_creates_json_and_graph_artifacts_from_a_live_sample(temp_dir, live_btc_payload) -> None:
+def test_live_pipeline_artifacts(temp_dir, live_btc_payload) -> None:
     json_path = temp_dir / "btc_prices.json"
     graph_path = temp_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=json_path)

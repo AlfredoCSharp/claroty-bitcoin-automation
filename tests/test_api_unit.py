@@ -11,7 +11,7 @@ from models.btc_price_record import BTCPriceRecord, BTCPriceRecordValidationErro
 
 
 @pytest.mark.unit
-def test_api_parsing_returns_valid_btc_record_from_coinbase_payload(sample_coinbase_payload) -> None:
+def test_parse_payload_ok(sample_coinbase_payload) -> None:
     timestamp = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
 
     record = BTCPriceRecord.from_api_payload(sample_coinbase_payload, timestamp=timestamp)
@@ -21,7 +21,7 @@ def test_api_parsing_returns_valid_btc_record_from_coinbase_payload(sample_coinb
 
 
 @pytest.mark.unit
-def test_api_parsing_raises_when_amount_is_missing() -> None:
+def test_parse_missing_amount() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="missing the BTC price amount"):
         BTCPriceRecord.from_api_payload(
             {"data": {"base": "BTC", "currency": "USD"}},
@@ -30,7 +30,7 @@ def test_api_parsing_raises_when_amount_is_missing() -> None:
 
 
 @pytest.mark.unit
-def test_api_parsing_raises_when_payload_shape_is_invalid() -> None:
+def test_parse_bad_shape() -> None:
     with pytest.raises(BTCPriceRecordValidationError, match="missing a valid 'data' object"):
         BTCPriceRecord.from_api_payload(
             {"unexpected": "payload"},
@@ -39,7 +39,7 @@ def test_api_parsing_raises_when_payload_shape_is_invalid() -> None:
 
 
 @pytest.mark.unit
-def test_api_client_raises_when_response_body_is_invalid_json() -> None:
+def test_client_bad_json() -> None:
     response = Mock()
     response.status_code = 200
     response.raise_for_status.return_value = None
@@ -53,7 +53,7 @@ def test_api_client_raises_when_response_body_is_invalid_json() -> None:
 
 
 @pytest.mark.unit
-def test_api_client_raises_for_non_200_http_response() -> None:
+def test_client_http_error() -> None:
     response = Mock()
     response.status_code = 500
     http_error = requests.HTTPError("server error")

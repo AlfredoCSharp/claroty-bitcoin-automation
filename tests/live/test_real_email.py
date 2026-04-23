@@ -13,7 +13,7 @@ from utils.graph import GraphGenerator
 @pytest.mark.integration
 @pytest.mark.manual
 @pytest.mark.timeout(20)
-def test_email_sender_can_send_real_email_with_graph_attachment(temp_dir, email_configuration_present) -> None:
+def test_live_email_with_graph(temp_dir, email_configuration_present) -> None:
     if not email_configuration_present:
         pytest.skip("Real email integration requires EMAIL_SENDER, EMAIL_PASSWORD, EMAIL_RECEIVER, SMTP_SERVER, and SMTP_PORT.")
 

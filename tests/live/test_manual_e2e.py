@@ -11,7 +11,7 @@ import main
 @pytest.mark.manual
 @pytest.mark.live_api
 @pytest.mark.timeout(20)
-def test_manual_end_to_end_workflow_runs_with_real_api_and_email_if_configured(
+def test_manual_live_e2e(
     monkeypatch: pytest.MonkeyPatch,
     temp_dir,
     email_configuration_present,

@@ -93,7 +93,7 @@ def build_pytest_command(args: argparse.Namespace, run_dir: Path | None) -> list
         raise SystemExit("--function requires --file")
     elif args.live_assignment_test:
         command.append(
-            "tests/e2e/test_main_workflow.py::test_live_assignment_workflow_collects_coinbase_prices_generates_graph_and_rich_email"
+            "tests/e2e/test_main_workflow.py::test_live_assignment_workflow"
         )
 
     if args.keyword:
