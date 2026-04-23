@@ -1,6 +1,0 @@
-Test: tests/unit/test_graph_generator.py::test_graph_generator_raises_when_no_records_exist_in_the_input_file
-Test Type: unit
-Outcome: passed
-Actions: Create an empty BTC JSON file and then generate a graph from it.
-Expected Result: The graph generator should raise ValueError indicating that no records were found.
-Actual Result: PASS: Verified expected result. The graph generator should raise ValueError indicating that no records were found.

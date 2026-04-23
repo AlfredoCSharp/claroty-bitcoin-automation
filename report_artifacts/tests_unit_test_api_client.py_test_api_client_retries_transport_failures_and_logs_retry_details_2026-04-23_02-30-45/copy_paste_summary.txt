@@ -1,6 +1,0 @@
-Test: tests/unit/test_api_client.py::test_api_client_retries_transport_failures_and_logs_retry_details
-Test Type: unit
-Outcome: passed
-Actions: Simulate repeated request transport failures and run BTCClient with two retry attempts enabled.
-Expected Result: The client should raise BTCClientError after the final retry, log the connection failure, and log the retry delay message.
-Actual Result: PASS: Verified expected result. The client should raise BTCClientError after the final retry, log the connection failure, and log the retry delay message.

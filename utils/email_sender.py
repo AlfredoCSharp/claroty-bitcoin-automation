@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 import mimetypes
 import os
+import ssl
+import time
 import smtplib
 from email.message import EmailMessage
 from html import escape
@@ -43,9 +45,11 @@ class EmailSender:
         receiver: str | None = None,
         smtp_server: str | None = None,
         smtp_port: int | str | None = None,
+        smtp_timeout_seconds: int | str | None = None,
         smtp_factory: Callable[..., smtplib.SMTP] = smtplib.SMTP,
-        smtp_timeout_seconds: int = 15,
         logger: logging.Logger | None = None,
+        smtp_retry_attempts: int = 3,
+        smtp_retry_delay_seconds: float = 1.0,
     ) -> None:
         self.sender = sender or os.getenv("EMAIL_SENDER")
         self.password = password or os.getenv("EMAIL_PASSWORD")
@@ -53,9 +57,16 @@ class EmailSender:
         self.smtp_server = smtp_server or os.getenv("SMTP_SERVER")
         port_value = smtp_port if smtp_port is not None else os.getenv("SMTP_PORT")
         self.smtp_port = self._parse_port(port_value)
+        timeout_value = (
+            smtp_timeout_seconds
+            if smtp_timeout_seconds is not None
+            else os.getenv("SMTP_TIMEOUT_SECONDS", "30")
+        )
+        self.smtp_timeout_seconds = self._parse_timeout(timeout_value)
         self.smtp_factory = smtp_factory
-        self.smtp_timeout_seconds = smtp_timeout_seconds
         self.logger = logger or get_logger(self.__class__.__name__)
+        self.smtp_retry_attempts = max(1, int(smtp_retry_attempts))
+        self.smtp_retry_delay_seconds = max(0.0, float(smtp_retry_delay_seconds))
 
     def send_email(
         self,
@@ -334,6 +345,21 @@ class EmailSender:
 
         return parsed_port
 
+    @staticmethod
+    def _parse_timeout(timeout_value: int | str | None) -> float:
+        if timeout_value in (None, ""):
+            return 30.0
+
+        try:
+            parsed_timeout = float(timeout_value)
+        except (TypeError, ValueError) as exc:
+            raise EmailConfigurationError("SMTP_TIMEOUT_SECONDS must be a valid number") from exc
+
+        if parsed_timeout <= 0:
+            raise EmailConfigurationError("SMTP_TIMEOUT_SECONDS must be greater than zero")
+
+        return parsed_timeout
+
     def _validate_configuration(self) -> None:
         missing = [
             name
@@ -405,26 +431,49 @@ class EmailSender:
             )
 
     def _deliver_message(self, *, message: EmailMessage, failure_context: str) -> None:
-        try:
-            self.logger.info(
-                "Opening SMTP connection to %s:%s with timeout=%ss for %s",
-                self.smtp_server,
-                self.smtp_port,
-                self.smtp_timeout_seconds,
-                failure_context,
-            )
-            with self._create_smtp_client() as server:
-                self.logger.info("Starting TLS for %s", failure_context)
-                server.starttls()
-                self.logger.info("Authenticating SMTP session for %s", failure_context)
-                server.login(self.sender, self.password)
-                self.logger.info("Sending SMTP message for %s", failure_context)
-                server.send_message(message)
-        except (OSError, smtplib.SMTPException) as exc:
-            self.logger.error("Failed to send %s: %s", failure_context, exc)
-            raise EmailDeliveryError(f"Failed to send {failure_context}: {exc}") from exc
+        last_error: Exception | None = None
+        for attempt in range(1, self.smtp_retry_attempts + 1):
+            try:
+                self.logger.info(
+                    "Opening SMTP connection to %s:%s with timeout=%ss for %s (attempt %s/%s)",
+                    self.smtp_server,
+                    self.smtp_port,
+                    self.smtp_timeout_seconds,
+                    failure_context,
+                    attempt,
+                    self.smtp_retry_attempts,
+                )
+                with self._create_smtp_client() as server:
+                    self.logger.info("Starting TLS for %s", failure_context)
+                    server.ehlo()
+                    server.starttls(context=ssl.create_default_context())
+                    server.ehlo()
+                    self.logger.info("Authenticating SMTP session for %s", failure_context)
+                    server.login(self.sender, self.password)
+                    self.logger.info("Sending SMTP message for %s", failure_context)
+                    server.send_message(message)
+            except (OSError, smtplib.SMTPException) as exc:
+                last_error = exc
+                if attempt < self.smtp_retry_attempts and self._is_transient_smtp_error(exc):
+                    self.logger.warning(
+                        "Transient SMTP failure while sending %s on attempt %s/%s: %s",
+                        failure_context,
+                        attempt,
+                        self.smtp_retry_attempts,
+                        exc,
+                    )
+                    time.sleep(self.smtp_retry_delay_seconds)
+                    continue
 
-        self.logger.info("Sent %s to %s", failure_context, self.receiver)
+                self.logger.error("Failed to send %s: %s", failure_context, exc)
+                raise EmailDeliveryError(f"Failed to send {failure_context}: {exc}") from exc
+            else:
+                self.logger.info("Sent %s to %s", failure_context, self.receiver)
+                return
+
+        if last_error is not None:
+            self.logger.error("Failed to send %s after retries: %s", failure_context, last_error)
+            raise EmailDeliveryError(f"Failed to send {failure_context}: {last_error}") from last_error
 
     def _create_smtp_client(self) -> smtplib.SMTP:
         try:
@@ -435,3 +484,25 @@ class EmailSender:
             )
         except TypeError:
             return self.smtp_factory(self.smtp_server, self.smtp_port)
+
+    @staticmethod
+    def _is_transient_smtp_error(exc: BaseException) -> bool:
+        transient_markers = (
+            "timed out",
+            "timeout",
+            "temporarily unavailable",
+            "connection unexpectedly closed",
+            "connection reset",
+            "forcibly closed",
+            "server disconnected",
+        )
+        message = str(exc).lower()
+        return isinstance(
+            exc,
+            (
+                TimeoutError,
+                ConnectionError,
+                smtplib.SMTPServerDisconnected,
+                smtplib.SMTPConnectError,
+            ),
+        ) or any(marker in message for marker in transient_markers)

@@ -1,6 +1,0 @@
-Test: tests/unit/test_graph_generator.py::test_graph_generator_propagates_invalid_persisted_file_data_errors
-Test Type: unit
-Outcome: passed
-Actions: Write invalid BTC record data to disk and call GraphGenerator.generate_graph() using the real FileHandler path.
-Expected Result: The graph generator should surface FileHandlerError instead of hiding the invalid file-data failure.
-Actual Result: PASS: Verified expected result. The graph generator should surface FileHandlerError instead of hiding the invalid file-data failure.

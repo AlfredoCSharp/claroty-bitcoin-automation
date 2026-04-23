@@ -29,10 +29,11 @@ TYPE_ORDER = {
     "integration": 1,
     "smoke": 2,
     "e2e": 3,
-    "stress": 4,
-    "manual": 5,
-    "mock_data": 6,
-    "unclassified": 7,
+    "live": 4,
+    "stress": 5,
+    "manual": 6,
+    "mock_data": 7,
+    "unclassified": 8,
 }
 _CURRENT_TERMINAL_SECTION: str | None = None
 _PYTEST_BTC_SUMMARY_HTML = ""
@@ -75,6 +76,34 @@ class PytestBTCSessionCollector:
     def build_artifacts(self) -> dict[str, Any]:
         records = self.file_handler.load_records()
         if not records:
+            fallback_source = Path(os.getenv("PYTEST_BTC_FALLBACK_FILE", "btc_prices.json"))
+            if fallback_source.exists():
+                fallback_handler = FileHandler(output_file=fallback_source)
+                fallback_records = fallback_handler.load_records()
+                if fallback_records:
+                    graph_generator = GraphGenerator(
+                        input_file=fallback_source,
+                        output_file=self.graph_path,
+                        file_handler=fallback_handler,
+                    )
+                    generated_graph_path = graph_generator.generate_graph()
+                    max_record = max(fallback_records, key=lambda record: record.price_usd)
+                    fallback_note = (
+                        f"Live BTC collection produced no records; generated graph from fallback dataset: {fallback_source}"
+                    )
+                    error_text = self.errors[-1] if self.errors else fallback_note
+                    if self.errors:
+                        error_text = f"{error_text} | {fallback_note}"
+                    return {
+                        "records_collected": len(fallback_records),
+                        "output_file": str(fallback_source),
+                        "graph_path": generated_graph_path,
+                        "graph_metadata_path": str(graph_generator.metadata_output_path),
+                        "max_price": max_record.price_usd,
+                        "max_price_timestamp": max_record.timestamp.isoformat(timespec="seconds"),
+                        "error": error_text,
+                    }
+
             return {
                 "records_collected": 0,
                 "output_file": str(self.output_file),
@@ -403,6 +432,8 @@ def _infer_test_type(item: pytest.Item) -> str:
         return "smoke"
     if item.get_closest_marker("e2e"):
         return "e2e"
+    if item.get_closest_marker("live"):
+        return "live"
     if item.get_closest_marker("stress"):
         return "stress"
     if item.get_closest_marker("manual"):
@@ -857,6 +888,13 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if collector is not None:
         collector.stop()
         session.config._pytest_btc_artifacts = collector.build_artifacts()
+    else:
+        # When live collection is disabled/unavailable, still try to generate a graph
+        # from an offline dataset (see PytestBTCSessionCollector.build_artifacts).
+        session.config._pytest_btc_artifacts = PytestBTCSessionCollector(
+            output_dir=_get_results_email_dir(),
+            interval_seconds=_get_pytest_btc_collection_interval_seconds(),
+        ).build_artifacts()
 
     summary = _build_test_results_summary(session.config, exitstatus)
     btc_artifacts = getattr(session.config, "_pytest_btc_artifacts", {}) or {}
@@ -930,12 +968,18 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(pytest.mark.integration)
         elif "e2e" in path_parts:
             item.add_marker(pytest.mark.e2e)
+        elif "live" in path_parts:
+            item.add_marker(pytest.mark.live)
         elif "stress" in path_parts:
             item.add_marker(pytest.mark.stress)
 
         lowered_nodeid = item.nodeid.lower()
         if "smoke" in lowered_nodeid:
             item.add_marker(pytest.mark.smoke)
+        if item.get_closest_marker("live_api"):
+            item.add_marker(pytest.mark.live)
+        if "email" in lowered_nodeid:
+            item.add_marker(pytest.mark.email)
         if "e2e_manual" in lowered_nodeid:
             item.add_marker(pytest.mark.manual)
 
@@ -1124,6 +1168,14 @@ def pytest_html_results_summary(prefix: list[Any], summary: list[Any], postfix: 
                 width: 100%;
                 border-radius: 16px;
                 border: 1px solid var(--line);
+              }
+              /* pytest-html includes a media viewer template with empty src attributes.
+                 Hide these placeholders so they don't render as broken images/videos. */
+              .media-container__viewport img[src=""] {
+                display: none !important;
+              }
+              .media-container__viewport video source[src=""] {
+                display: none !important;
               }
               #environment, #results-table {
                 width: 100%;

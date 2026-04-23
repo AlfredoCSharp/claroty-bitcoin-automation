@@ -42,6 +42,12 @@ class GraphGenerator:
         sample_count: int
         latest_collected_at: datetime
 
+    @dataclass(frozen=True, slots=True)
+    class PlotSeries:
+        positions: list[int]
+        prices: list[float]
+        forward_filled_slot_count: int
+
     def generate_graph(self) -> str:
         """Create a sorted, formatted line chart and return the image path."""
 
@@ -60,53 +66,57 @@ class GraphGenerator:
 
         bucketed_points = self._bucket_records_by_second(normalized_records)
         axis_timestamps = self._build_axis_timestamps(bucketed_points)
-        plot_positions, plot_prices = self._build_plot_series(bucketed_points, axis_timestamps)
+        plot_series = self._build_plot_series(bucketed_points, axis_timestamps)
         latest_point = bucketed_points[-1]
         min_point = min(bucketed_points, key=lambda point: point.average_price_usd)
         max_point = max(bucketed_points, key=lambda point: point.average_price_usd)
-        smoothed_prices = self._build_smoothed_series(plot_prices)
+        smoothed_prices = self._build_smoothed_series(plot_series.prices)
 
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        figure, axis = plt.subplots(figsize=(12, 6), constrained_layout=True)
+        price_range = max_point.average_price_usd - min_point.average_price_usd
+
+        figure, axis = plt.subplots(figsize=(12, 6.8), constrained_layout=True)
+        figure.suptitle("Bitcoin Price Index (USD)", fontsize=16, fontweight="bold")
         axis.plot(
-            plot_positions,
-            plot_prices,
+            plot_series.positions,
+            plot_series.prices,
             marker="o",
             markersize=5,
             linewidth=2,
             color="#1f77b4",
-            label="1-second average",
+            label="1-second slots",
         )
         if smoothed_prices is not None:
             axis.plot(
-                plot_positions,
+                plot_series.positions,
                 smoothed_prices,
                 linewidth=2.2,
                 color="#ff7f0e",
                 alpha=0.9,
                 label=f"Rolling average ({self.rolling_average_window}s)",
             )
-        axis.set_title("Bitcoin Price Index (USD)", fontsize=15, fontweight="bold")
-        axis.text(
-            0.5,
-            1.02,
+        axis.set_title(
             (
                 f"Samples: {len(normalized_records)} | "
                 f"1s Buckets: {len(bucketed_points)} | "
+                f"Normalized Slots: {len(axis_timestamps)} | "
                 f"Range: {bucketed_points[0].scheduled_at.isoformat(timespec='seconds')} -> "
                 f"{latest_point.scheduled_at.isoformat(timespec='seconds')}"
             ),
-            transform=axis.transAxes,
-            ha="center",
-            va="bottom",
             fontsize=9,
             color="#444444",
+            pad=14,
         )
         axis.set_xlabel("Scheduled Sample Time")
         axis.set_ylabel("BTC Price in USD")
         axis.grid(True, linestyle="--", linewidth=0.5, alpha=0.7)
-        axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"${value:,.0f}"))
+        axis.yaxis.set_major_formatter(
+            FuncFormatter(
+                lambda value, _: f"${value:,.2f}" if price_range < 100 else f"${value:,.0f}"
+            )
+        )
+        self._configure_price_axis(axis, plot_series.prices)
         self._configure_normalized_time_axis(axis, axis_timestamps)
         self._annotate_point(
             axis,
@@ -139,13 +149,17 @@ class GraphGenerator:
             sample_count=len(normalized_records),
             bucket_count=len(bucketed_points),
             missing_bucket_count=len(axis_timestamps) - len(bucketed_points),
+            normalized_slot_count=len(axis_timestamps),
+            forward_filled_slot_count=plot_series.forward_filled_slot_count,
+            first_normalized_slot=axis_timestamps[0],
+            last_normalized_slot=axis_timestamps[-1],
             min_point=min_point,
             max_point=max_point,
             latest_point=latest_point,
         )
         self.logger.info(
-            "Generated BTC graph with %s points at %s",
-            len(bucketed_points),
+            "Generated BTC graph with %s normalized slots at %s",
+            len(axis_timestamps),
             self.output_path,
         )
 
@@ -157,6 +171,10 @@ class GraphGenerator:
         sample_count: int,
         bucket_count: int,
         missing_bucket_count: int,
+        normalized_slot_count: int,
+        forward_filled_slot_count: int,
+        first_normalized_slot: datetime,
+        last_normalized_slot: datetime,
         min_point: BucketedPricePoint,
         max_point: BucketedPricePoint,
         latest_point: BucketedPricePoint,
@@ -166,6 +184,11 @@ class GraphGenerator:
             "sample_count": sample_count,
             "bucket_count": bucket_count,
             "missing_bucket_count": missing_bucket_count,
+            "normalized_slot_count": normalized_slot_count,
+            "forward_filled_slot_count": forward_filled_slot_count,
+            "normalized_slot_interval_seconds": 1,
+            "first_normalized_slot": first_normalized_slot.isoformat(timespec="seconds"),
+            "last_normalized_slot": last_normalized_slot.isoformat(timespec="seconds"),
             "rolling_average_window": self.rolling_average_window,
             "min_price_record": self._bucket_point_to_metadata(min_point),
             "max_price_record": self._bucket_point_to_metadata(max_point),
@@ -228,14 +251,33 @@ class GraphGenerator:
         self,
         bucketed_points: list[BucketedPricePoint],
         axis_timestamps: list[datetime],
-    ) -> tuple[list[int], list[float]]:
-        positions_by_timestamp = {
-            timestamp: index
-            for index, timestamp in enumerate(axis_timestamps)
+    ) -> PlotSeries:
+        buckets_by_timestamp = {
+            point.scheduled_at: point
+            for point in bucketed_points
         }
-        positions = [positions_by_timestamp[point.scheduled_at] for point in bucketed_points]
-        prices = [point.average_price_usd for point in bucketed_points]
-        return positions, prices
+        positions = list(range(len(axis_timestamps)))
+        prices: list[float] = []
+        forward_filled_slot_count = 0
+        last_price: float | None = None
+
+        for timestamp in axis_timestamps:
+            point = buckets_by_timestamp.get(timestamp)
+            if point is not None:
+                last_price = point.average_price_usd
+            elif last_price is not None:
+                # Missing scheduled samples keep the graph evenly spaced without inventing a new price.
+                forward_filled_slot_count += 1
+            else:
+                raise ValueError("Cannot forward-fill a graph before the first known BTC price")
+            assert last_price is not None
+            prices.append(last_price)
+
+        return self.PlotSeries(
+            positions=positions,
+            prices=prices,
+            forward_filled_slot_count=forward_filled_slot_count,
+        )
 
     def _build_smoothed_series(self, prices: list[float]) -> list[float] | None:
         if self.rolling_average_window is None:
@@ -288,6 +330,21 @@ class GraphGenerator:
         ]
         axis.set_xticks(tick_positions)
         axis.set_xticklabels(tick_labels, rotation=0, ha="center")
+
+    @staticmethod
+    def _configure_price_axis(axis: Any, prices: list[float]) -> None:
+        if not prices:
+            return
+
+        min_price = min(prices)
+        max_price = max(prices)
+        price_range = max_price - min_price
+        if price_range == 0:
+            padding = max(abs(max_price) * 0.0005, 1.0)
+        else:
+            padding = max(price_range * 0.18, 1.0)
+
+        axis.set_ylim(min_price - padding, max_price + padding)
 
     @staticmethod
     def _position_for_timestamp(timestamp: datetime, axis_timestamps: list[datetime]) -> int:

@@ -1,6 +1,0 @@
-Test: tests/unit/test_bitcoin_service.py::test_service_collect_single_record_builds_domain_object_from_live_payload
-Test Type: unit
-Outcome: passed
-Actions: Run BTCService.collect_single_record() with the real API client and a fixed clock so the returned record can be validated deterministically.
-Expected Result: The service should return a BTCPriceRecord with the fixed timestamp and a positive price aligned with the live Coinbase amount.
-Actual Result: PASS: Verified expected result. The service should return a BTCPriceRecord with the fixed timestamp and a positive price aligned with the live Coinbase amount. Attached response data or generated artifacts are available for review.

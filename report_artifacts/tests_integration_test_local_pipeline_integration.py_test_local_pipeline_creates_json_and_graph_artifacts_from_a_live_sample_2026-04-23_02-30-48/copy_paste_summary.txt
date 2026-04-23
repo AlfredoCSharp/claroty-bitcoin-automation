@@ -1,6 +1,0 @@
-Test: tests/integration/test_local_pipeline_integration.py::test_local_pipeline_creates_json_and_graph_artifacts_from_a_live_sample
-Test Type: integration
-Outcome: passed
-Actions: Collect one live BTC record, save it through the real FileHandler, and generate a graph through the real GraphGenerator without sending email.
-Expected Result: The integration should create the JSON file, create the graph PNG, return the graph path, and allow the maximum stored price to be queried successfully.
-Actual Result: PASS: Verified expected result. The integration should create the JSON file, create the graph PNG, return the graph path, and allow the maximum stored price to be queried successfully.

@@ -38,7 +38,7 @@ def test_email_sender_sends_html_message_with_attachment(temp_dir) -> None:
         extra_attachment_paths=[json_output],
     )
 
-    smtp_factory.assert_called_once_with("smtp.example.com", 587, timeout=15)
+    smtp_factory.assert_called_once_with("smtp.example.com", 587, timeout=30.0)
     smtp_instance.__enter__().starttls.assert_called_once()
     smtp_instance.__enter__().login.assert_called_once_with("sender@example.com", "secret")
     smtp_instance.__enter__().send_message.assert_called_once()
@@ -209,6 +209,39 @@ def test_email_sender_wraps_send_failures_as_delivery_errors(temp_dir) -> None:
 
     with pytest.raises(EmailDeliveryError, match="Failed to send email report"):
         sender.send_email("subject", "body", attachment)
+
+
+@pytest.mark.testcase(
+    title="Email sender retries transient SMTP disconnects once",
+    action="Force the first SMTP attempt to fail with a timeout-like disconnect and let the second attempt succeed.",
+    expected_result="The sender should retry once, then deliver the message successfully without raising an error.",
+)
+def test_email_sender_retries_transient_timeout_failures(temp_dir) -> None:
+    attachment = temp_dir / "graph.png"
+    attachment.write_bytes(b"fake-png")
+
+    first_smtp_instance = MagicMock()
+    first_smtp_instance.__enter__().send_message.side_effect = OSError(
+        "Connection unexpectedly closed: The read operation timed out"
+    )
+    second_smtp_instance = MagicMock()
+    smtp_factory = Mock(side_effect=[first_smtp_instance, second_smtp_instance])
+
+    sender = EmailSender(
+        sender="sender@example.com",
+        password="secret",
+        receiver="receiver@example.com",
+        smtp_server="smtp.example.com",
+        smtp_port=587,
+        smtp_factory=smtp_factory,
+        smtp_retry_delay_seconds=0,
+    )
+
+    sender.send_email("subject", "body", attachment)
+
+    assert smtp_factory.call_count == 2
+    first_smtp_instance.__enter__().send_message.assert_called_once()
+    second_smtp_instance.__enter__().send_message.assert_called_once()
 
 
 @pytest.mark.testcase(

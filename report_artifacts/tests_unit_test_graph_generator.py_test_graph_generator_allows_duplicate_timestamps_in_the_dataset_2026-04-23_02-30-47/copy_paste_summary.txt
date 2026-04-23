@@ -1,6 +1,0 @@
-Test: tests/unit/test_graph_generator.py::test_graph_generator_allows_duplicate_timestamps_in_the_dataset
-Test Type: unit
-Outcome: passed
-Actions: Generate a graph from records that share the same timestamp but have different prices.
-Expected Result: The graph generator should still create the graph and metadata without raising an error.
-Actual Result: PASS: Verified expected result. The graph generator should still create the graph and metadata without raising an error.

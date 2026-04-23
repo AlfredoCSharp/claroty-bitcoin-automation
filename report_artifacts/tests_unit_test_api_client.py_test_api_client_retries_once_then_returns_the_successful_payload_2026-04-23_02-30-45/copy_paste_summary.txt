@@ -1,6 +1,0 @@
-Test: tests/unit/test_api_client.py::test_api_client_retries_once_then_returns_the_successful_payload
-Test Type: unit
-Outcome: passed
-Actions: Mock one transient request failure followed by a valid response and run the client with a three-second retry delay.
-Expected Result: The client should sleep once, retry the request, return the successful payload, and log both the retry and success messages.
-Actual Result: PASS: Verified expected result. The client should sleep once, retry the request, return the successful payload, and log both the retry and success messages.

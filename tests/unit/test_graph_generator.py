@@ -166,6 +166,11 @@ def test_graph_generator_buckets_by_scheduled_second_and_preserves_missing_secon
     assert metadata["sample_count"] == 3
     assert metadata["bucket_count"] == 2
     assert metadata["missing_bucket_count"] == 1
+    assert metadata["normalized_slot_count"] == 3
+    assert metadata["forward_filled_slot_count"] == 1
+    assert metadata["normalized_slot_interval_seconds"] == 1
+    assert metadata["first_normalized_slot"] == "2026-04-19T10:00:00+00:00"
+    assert metadata["last_normalized_slot"] == "2026-04-19T10:00:02+00:00"
     assert metadata["min_price_record"]["scheduled_at"] == "2026-04-19T10:00:00+00:00"
     assert metadata["min_price_record"]["collected_at"] == "2026-04-19T10:00:01+00:00"
     assert metadata["min_price_record"]["price_usd"] == 50010.0

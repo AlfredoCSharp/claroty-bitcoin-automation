@@ -1,6 +1,0 @@
-Test: tests/unit/test_graph_generator.py::test_graph_generator_buckets_by_scheduled_second_and_preserves_missing_seconds
-Test Type: unit
-Outcome: passed
-Actions: Generate a graph from records that share a scheduled second and leave a later second empty.
-Expected Result: The graph metadata should report one-second bucket aggregation, preserve the missing second in the time range, and use averaged bucket prices.
-Actual Result: PASS: Verified expected result. The graph metadata should report one-second bucket aggregation, preserve the missing second in the time range, and use averaged bucket prices.

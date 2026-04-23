@@ -38,7 +38,7 @@ class FakeSMTP:
     def __exit__(self, exc_type, exc, tb) -> None:
         return None
 
-    def starttls(self) -> None:
+    def starttls(self, *args, **kwargs) -> None:
         return None
 
     def login(self, sender: str, password: str) -> None:
