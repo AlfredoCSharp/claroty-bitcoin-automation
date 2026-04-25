@@ -131,9 +131,9 @@ def test_graph_duplicate_timestamps(temp_dir) -> None:
 
 
 @pytest.mark.testcase(
-    title="Graph generator averages prices within one-second buckets and preserves missing seconds",
+    title="Graph generator preserves equal sample positions for irregularly timed records",
     action="Generate a graph from records that share a scheduled second and leave a later second empty.",
-    expected_result="The graph metadata should report one-second bucket aggregation, preserve the missing second in the time range, and use averaged bucket prices.",
+    expected_result="The graph metadata should reflect equal sample-position plotting, keep the original sample count, and preserve source min and latest record details without bucket normalization.",
 )
 def test_graph_normalized_slots(temp_dir) -> None:
     graph_path = temp_dir / "bitcoin_graph.png"
@@ -164,17 +164,17 @@ def test_graph_normalized_slots(temp_dir) -> None:
 
     metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
     assert metadata["sample_count"] == 3
-    assert metadata["bucket_count"] == 2
-    assert metadata["missing_bucket_count"] == 1
-    assert metadata["normalized_slot_count"] == 3
-    assert metadata["forward_filled_slot_count"] == 1
-    assert metadata["normalized_slot_interval_seconds"] == 1
-    assert metadata["first_normalized_slot"] == "2026-04-19T10:00:00+00:00"
-    assert metadata["last_normalized_slot"] == "2026-04-19T10:00:02+00:00"
+    assert metadata["x_axis_mode"] == "equal_sample_positions"
+    assert metadata["timestamp_display_mode"] == "labels_only"
+    assert metadata["use_step_chart"] is True
     assert metadata["min_price_record"]["scheduled_at"] == "2026-04-19T10:00:00+00:00"
-    assert metadata["min_price_record"]["collected_at"] == "2026-04-19T10:00:01+00:00"
-    assert metadata["min_price_record"]["price_usd"] == 50010.0
-    assert metadata["min_price_record"]["sample_count"] == 2
+    assert metadata["min_price_record"]["collected_at"] == "2026-04-19T10:00:00+00:00"
+    assert metadata["min_price_record"]["price_usd"] == 50000.0
+    assert metadata["latest_price_record"]["scheduled_at"] == "2026-04-19T10:00:02+00:00"
+    assert metadata["latest_price_record"]["collected_at"] == "2026-04-19T10:00:02+00:00"
+    assert metadata["latest_price_record"]["price_usd"] == 50100.0
+    assert metadata["max_price_record"]["scheduled_at"] == "2026-04-19T10:00:02+00:00"
+    assert metadata["max_price_record"]["price_usd"] == 50100.0
 
 
 @pytest.mark.testcase(
