@@ -69,8 +69,9 @@ class PytestBTCSessionCollector:
     def __init__(self, *, output_dir: Path, interval_seconds: float) -> None:
         self.output_dir = output_dir
         self.interval_seconds = max(1.0, float(interval_seconds))
-        self.output_file = self.output_dir / "pytest_btc_prices.json"
-        self.graph_path = self.output_dir / "pytest_btc_graph.png"
+        run_label = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
+        self.output_file = self.output_dir / f"pytest_btc_prices_{run_label}.json"
+        self.graph_path = self.output_dir / f"pytest_btc_graph_{run_label}.png"
         self.file_handler = FileHandler(output_file=self.output_file)
         self.service = BTCService(
             client=BTCClient(timeout_seconds=5, max_retries=1, retry_delay_seconds=0),
