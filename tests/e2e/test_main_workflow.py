@@ -63,8 +63,9 @@ def test_main_happy_path(
     live_btc_payload,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    output_file = temp_dir / "btc_prices_e2e.json"
-    graph_file = temp_dir / "btc_graph_e2e.png"
+    run_dir = temp_dir / "test_runs" / "2026-04-22_10-00-00"
+    output_file = run_dir / "btc_prices_e2e.json"
+    graph_file = run_dir / "btc_graph.png"
     sent_messages: list[EmailMessage] = []
 
     FakeDateTime.values = [
@@ -76,13 +77,14 @@ def test_main_happy_path(
     ]
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda timestamp=None: output_file.name)
     monkeypatch.setattr(
         main,
         "GraphGenerator",
-        lambda *, input_file, file_handler: GraphGenerator(
+        lambda *, input_file, output_file, file_handler: GraphGenerator(
             input_file=input_file,
-            output_file=graph_file,
+            output_file=output_file,
             file_handler=file_handler,
         ),
     )
@@ -107,7 +109,7 @@ def test_main_happy_path(
     assert build_run_summary_path(output_file).exists()
     assert sent_messages
     attachments = list(sent_messages[0].iter_attachments())
-    assert {attachment.get_filename() for attachment in attachments} == {"btc_graph_e2e.png", "btc_prices_e2e.json"}
+    assert {attachment.get_filename() for attachment in attachments} == {"btc_graph.png", "btc_prices_e2e.json"}
     html_part = sent_messages[0].get_body(preferencelist=("html",))
     assert html_part is not None
     html_body = html_part.get_content()
@@ -125,7 +127,8 @@ def test_main_collection_failure_summary(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    output_file = temp_dir / "btc_prices_failure.json"
+    run_dir = temp_dir / "test_runs" / "2026-04-22_10-00-00"
+    output_file = run_dir / "btc_prices_failure.json"
 
     FakeDateTime.values = [
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -135,7 +138,8 @@ def test_main_collection_failure_summary(
     ]
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda timestamp=None: output_file.name)
     monkeypatch.setattr(
         "api.bitcoin_client.requests.get",
         Mock(side_effect=requests.RequestException("network down")),
@@ -157,7 +161,8 @@ def test_main_graph_failure_summary(
     temp_dir,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    output_file = temp_dir / "btc_prices_graph_failure.json"
+    run_dir = temp_dir / "test_runs" / "2026-04-22_10-00-00"
+    output_file = run_dir / "btc_prices_graph_failure.json"
 
     FakeDateTime.values = [
         datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
@@ -171,7 +176,8 @@ def test_main_graph_failure_summary(
     response.json.return_value = {"data": {"amount": "50000.12"}}
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda timestamp=None: output_file.name)
     monkeypatch.setattr("api.bitcoin_client.requests.get", Mock(return_value=response))
 
     class BrokenGraphGenerator:
@@ -206,20 +212,21 @@ def test_live_assignment_workflow(
     monkeypatch: pytest.MonkeyPatch,
     report_payloads,
 ) -> None:
-    output_file = temp_dir / "btc_prices_assignment_live.json"
-    graph_file = temp_dir / "btc_graph_assignment_live.png"
+    run_dir = temp_dir / "test_runs" / "2026-04-22_10-00-00"
+    output_file = run_dir / "btc_prices_assignment_live.json"
     sent_messages: list[EmailMessage] = []
 
     def fixed_output_filename(timestamp=None) -> str:
-        return str(output_file)
+        return output_file.name
 
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
     monkeypatch.setattr(main, "build_output_filename", fixed_output_filename)
     monkeypatch.setattr(
         main,
         "GraphGenerator",
-        lambda *, input_file, file_handler: GraphGenerator(
+        lambda *, input_file, output_file, file_handler: GraphGenerator(
             input_file=input_file,
-            output_file=graph_file,
+            output_file=output_file,
             file_handler=file_handler,
         ),
     )
@@ -250,12 +257,13 @@ def test_live_assignment_workflow(
 
     assert result == 0
     assert output_file.exists()
+    graph_file = run_dir / "btc_graph.png"
     assert graph_file.exists()
     assert build_run_summary_path(output_file).exists()
     assert sent_messages
     attachments = list(sent_messages[0].iter_attachments())
     assert {attachment.get_filename() for attachment in attachments} == {
-        "btc_graph_assignment_live.png",
+        "btc_graph.png",
         "btc_prices_assignment_live.json",
     }
 

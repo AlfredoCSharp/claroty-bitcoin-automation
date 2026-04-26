@@ -51,8 +51,9 @@ class FakeSMTP:
 @pytest.mark.longrun
 @pytest.mark.mock_data
 def test_long_run_mock_mode_can_simulate_60_minutes(temp_dir, monkeypatch: pytest.MonkeyPatch) -> None:
-    output_file = temp_dir / "btc_prices_longrun_mock.json"
-    graph_file = temp_dir / "btc_graph_longrun_mock.png"
+    run_dir = temp_dir / "2026-04-26_10-00-00"
+    output_file = run_dir / "btc_prices_longrun_mock.json"
+    graph_file = run_dir / "btc_graph.png"
     sent_messages: list[EmailMessage] = []
     start_time = datetime(2026, 4, 26, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -79,14 +80,15 @@ def test_long_run_mock_mode_can_simulate_60_minutes(temp_dir, monkeypatch: pytes
         return list(simulated_records)
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda: output_file.name)
     monkeypatch.setattr(main, "run_collection", fake_run_collection)
     monkeypatch.setattr(
         main,
         "GraphGenerator",
-        lambda *, input_file, file_handler: GraphGenerator(
+        lambda *, input_file, output_file, file_handler: GraphGenerator(
             input_file=input_file,
-            output_file=graph_file,
+            output_file=output_file,
             file_handler=file_handler,
         ),
     )
@@ -124,17 +126,19 @@ def test_long_run_live_mode_can_run_for_selected_duration(
     live_workflow_interval_seconds: float,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    output_file = temp_dir / "btc_prices_longrun_live.json"
-    graph_file = temp_dir / "btc_graph_longrun_live.png"
+    run_dir = temp_dir / "2026-04-26_10-00-00"
+    output_file = run_dir / "btc_prices_longrun_live.json"
+    graph_file = run_dir / "btc_graph.png"
     sent_messages: list[EmailMessage] = []
 
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda: output_file.name)
     monkeypatch.setattr(
         main,
         "GraphGenerator",
-        lambda *, input_file, file_handler: GraphGenerator(
+        lambda *, input_file, output_file, file_handler: GraphGenerator(
             input_file=input_file,
-            output_file=graph_file,
+            output_file=output_file,
             file_handler=file_handler,
         ),
     )
@@ -164,4 +168,3 @@ def test_long_run_live_mode_can_run_for_selected_duration(
     assert output_file.exists()
     assert graph_file.exists()
     assert build_run_summary_path(output_file).exists()
-

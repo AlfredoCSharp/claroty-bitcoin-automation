@@ -44,5 +44,6 @@ def write_run_summary(
         "max_price": max_price,
         "error": error,
     }
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(payload, indent=4), encoding="utf-8")
     return summary_path

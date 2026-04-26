@@ -4,6 +4,7 @@ import argparse
 import logging
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Callable, Sequence
 
 from api.bitcoin_client import BTCClient
@@ -13,6 +14,7 @@ from utils.email_sender import EmailSender
 from utils.file_handler import FileHandler, build_output_filename
 from utils.graph_generator import GraphGenerator
 from utils.logger import configure_logging, get_logger
+from utils.run_artifacts import create_run_output_dir
 from utils.run_summary import write_run_summary
 
 
@@ -112,6 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logger = get_logger("main")
     started_at = datetime.now().astimezone()
+    run_dir = create_run_output_dir(timestamp=started_at)
     duration_seconds = _convert_time_value_to_seconds(
         value=args.duration,
         unit=args.duration_unit,
@@ -123,7 +126,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         option_name="interval",
     ) if args.interval > 0 else 0.0
 
-    output_file = build_output_filename()
+    output_file = run_dir / build_output_filename()
+    graph_output_path = run_dir / "btc_graph.png"
     file_handler = FileHandler(output_file=output_file)
     service = BTCService(
         client=BTCClient(),
@@ -131,7 +135,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger=get_logger("BTCService"),
     )
 
-    logger.info("Starting BTC collection run")
+    logger.info("Starting BTC collection run in %s", run_dir)
     records_collected = 0
     graph_path: str | None = None
     graph_metadata_path: str | None = None
@@ -148,6 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         graph_generator = GraphGenerator(
             input_file=output_file,
+            output_file=graph_output_path,
             file_handler=file_handler,
         )
         logger.info("Generating graph from %s", output_file)
@@ -168,7 +173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "Run started": started_at.strftime("%Y-%m-%d %H:%M:%S %Z"),
                 "Records collected": str(records_collected),
                 "Max BTC price": f"{max_price} USD",
-                "JSON output": output_file,
+                "JSON output": str(output_file),
                 "Graph output": graph_path or "Not generated",
                 "Graph metadata": graph_metadata_path or "Not generated",
             },

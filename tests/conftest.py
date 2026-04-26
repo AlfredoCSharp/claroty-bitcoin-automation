@@ -22,6 +22,7 @@ from utils.email_sender import EmailConfigurationError, EmailDeliveryError, Emai
 from utils.file_handler import FileHandler
 from utils.graph_generator import GraphGenerator
 from utils.logger import APP_LOGGER_NAME, CONSOLE_HANDLER_NAME
+from utils.run_artifacts import create_run_output_dir
 
 
 REPORT_ARTIFACTS_DIR = Path("report_artifacts")
@@ -187,6 +188,16 @@ def test_case(
 def _get_test_run_dir() -> Path | None:
     run_dir = os.getenv("TEST_RUN_DIR")
     return Path(run_dir) if run_dir else None
+
+
+def _ensure_test_run_dir() -> Path:
+    run_dir = _get_test_run_dir()
+    if run_dir is None:
+        run_dir = create_run_output_dir()
+        os.environ["TEST_RUN_DIR"] = str(run_dir)
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return run_dir
 
 
 def _get_report_artifacts_dir() -> Path:
@@ -635,7 +646,11 @@ def _format_duration_for_email(duration_seconds: float) -> str:
 def _get_html_report_path(config: pytest.Config) -> Path | None:
     html_path = getattr(config.option, "htmlpath", None)
     if html_path:
-        return Path(html_path)
+        candidate = Path(html_path)
+        run_dir = _get_test_run_dir()
+        if run_dir and not candidate.is_absolute() and candidate == Path("report.html"):
+            return run_dir / candidate.name
+        return candidate
 
     candidate = _get_results_email_dir() / "report.html"
     if candidate.exists():
@@ -900,6 +915,10 @@ def capture_app_logs_for_report(request: pytest.FixtureRequest, caplog: pytest.L
 def pytest_sessionstart(session: pytest.Session) -> None:
     global _PYTEST_BTC_SUMMARY_HTML
 
+    _ensure_test_run_dir()
+    resolved_html_path = _get_html_report_path(session.config)
+    if resolved_html_path is not None:
+        session.config.option.htmlpath = str(resolved_html_path)
     session.config._pytest_started_at = datetime.now().astimezone()
     _PYTEST_BTC_SUMMARY_HTML = ""
     shutil.rmtree(_get_report_artifacts_dir(), ignore_errors=True)
@@ -1096,6 +1115,20 @@ def _write_final_terminal_summary(terminalreporter, exitstatus: int, config: pyt
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
+    run_dir = _get_test_run_dir()
+    html_path = getattr(config.option, "htmlpath", None)
+    if run_dir and html_path:
+        source_path = Path(html_path)
+        target_path = run_dir / source_path.name
+        if (
+            not source_path.is_absolute()
+            and source_path == Path("report.html")
+            and source_path.exists()
+            and source_path.resolve() != target_path.resolve()
+        ):
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source_path), str(target_path))
+
     terminal_reporter = config.pluginmanager.getplugin("terminalreporter")
     if terminal_reporter is None:
         return

@@ -49,8 +49,9 @@ class FakeSMTP:
 
 @pytest.mark.integration
 def test_local_pipeline_creates_json_graph_and_summary(temp_dir, monkeypatch: pytest.MonkeyPatch) -> None:
-    output_file = temp_dir / "btc_prices_pipeline_local.json"
-    graph_file = temp_dir / "btc_graph_pipeline_local.png"
+    run_dir = temp_dir / "2026-04-26_10-00-00"
+    output_file = run_dir / "btc_prices_pipeline_local.json"
+    graph_file = run_dir / "btc_graph.png"
     sent_messages: list[EmailMessage] = []
 
     FakeDateTime.values = [
@@ -65,14 +66,15 @@ def test_local_pipeline_creates_json_graph_and_summary(temp_dir, monkeypatch: py
     response.json.return_value = {"data": {"amount": "50000.12", "base": "BTC", "currency": "USD"}}
 
     monkeypatch.setattr(main, "datetime", FakeDateTime)
-    monkeypatch.setattr(main, "build_output_filename", lambda: str(output_file))
+    monkeypatch.setattr(main, "create_run_output_dir", lambda **kwargs: run_dir)
+    monkeypatch.setattr(main, "build_output_filename", lambda: output_file.name)
     monkeypatch.setattr("api.bitcoin_client.requests.get", Mock(return_value=response))
     monkeypatch.setattr(
         main,
         "GraphGenerator",
-        lambda *, input_file, file_handler: GraphGenerator(
+        lambda *, input_file, output_file, file_handler: GraphGenerator(
             input_file=input_file,
-            output_file=graph_file,
+            output_file=output_file,
             file_handler=file_handler,
         ),
     )
@@ -98,4 +100,3 @@ def test_local_pipeline_creates_json_graph_and_summary(temp_dir, monkeypatch: py
     assert sent_messages
     persisted_records = json.loads(output_file.read_text(encoding="utf-8"))
     assert len(persisted_records) == 1
-

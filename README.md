@@ -198,10 +198,11 @@ What happens during a run:
 
 - The API layer requests the latest BTC/USD spot price from `https://api.coinbase.com/v2/prices/BTC-USD/spot`.
 - The service layer converts the payload into a `BTCPriceRecord`.
-- The run is saved into a new timestamped JSON file such as `btc_prices_2026-04-22_09-36-46.json`.
-- A graph image is generated as `btc_graph.png`.
-- A graph metadata file is generated as `btc_graph.meta.json`.
-- A run summary manifest is generated as `btc_prices_..._run_summary.json`.
+- Generated artifacts are stored under a timestamped run folder such as `test_runs/2026-04-22_09-36-46/`.
+- The run JSON is saved there as `btc_prices_2026-04-22_09-36-46.json`.
+- A graph image is generated there as `btc_graph.png`.
+- A graph metadata file is generated there as `btc_graph.meta.json`.
+- A run summary manifest is generated there as `btc_prices_..._run_summary.json`.
 - A rich HTML report email is sent if SMTP settings are configured correctly.
 - The email highlights the maximum Bitcoin price and shows the generated graph at the top of the message.
 - Logs are written to `logs/app.log`.
@@ -214,10 +215,10 @@ If the email is not delivered:
 
 ## Output Files
 
-- `btc_prices_YYYY-MM-DD_HH-MM-SS.json`: Raw persisted samples for a single run
-- `btc_graph.png`: Graph generated from the current run output
-- `btc_graph.meta.json`: Metadata describing min/max/latest values and sample count
-- `btc_prices_..._run_summary.json`: Structured success/failure summary for the run
+- `test_runs/YYYY-MM-DD_HH-MM-SS/btc_prices_YYYY-MM-DD_HH-MM-SS.json`: Raw persisted samples for a single run
+- `test_runs/YYYY-MM-DD_HH-MM-SS/btc_graph.png`: Graph generated from the current run output
+- `test_runs/YYYY-MM-DD_HH-MM-SS/btc_graph.meta.json`: Metadata describing min/max/latest values and sample count
+- `test_runs/YYYY-MM-DD_HH-MM-SS/btc_prices_..._run_summary.json`: Structured success/failure summary for the run
 - `logs/app.log`: Runtime logs
 - `logs/pytest.log`: Detailed pytest log file
 - `report.html`: Self-contained pytest HTML report

@@ -5,9 +5,9 @@ import importlib.util
 import os
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 
+from utils.run_artifacts import create_run_output_dir
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_RUNS_DIR = PROJECT_ROOT / "test_runs"
@@ -52,9 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def create_run_dir() -> Path:
-    TEST_RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    run_dir = TEST_RUNS_DIR / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir = create_run_output_dir(TEST_RUNS_DIR)
     (run_dir / "generated").mkdir(exist_ok=True)
     (run_dir / "logs").mkdir(exist_ok=True)
     return run_dir
