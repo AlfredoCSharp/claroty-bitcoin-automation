@@ -162,3 +162,112 @@ def test_record_rejects_nonfinite_price() -> None:
             timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
             price_usd=float("nan"),
         )
+
+
+@pytest.mark.unit
+def test_record_accepts_scheduled_and_collected_timestamps() -> None:
+    scheduled_at = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    collected_at = datetime(2026, 4, 22, 10, 0, 5, tzinfo=timezone.utc)
+
+    record = BTCPriceRecord(
+        scheduled_at=scheduled_at,
+        collected_at=collected_at,
+        price_usd=50000.12,
+    )
+
+    assert record.scheduled_at == scheduled_at
+    assert record.collected_at == collected_at
+
+
+@pytest.mark.unit
+def test_record_timestamp_alias_returns_scheduled_at() -> None:
+    scheduled_at = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    record = BTCPriceRecord(timestamp=scheduled_at, price_usd=50000.12)
+
+    assert record.timestamp == scheduled_at
+
+
+@pytest.mark.unit
+def test_record_serializes_to_dict() -> None:
+    record = BTCPriceRecord(
+        scheduled_at=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        collected_at=datetime(2026, 4, 22, 10, 0, 1, tzinfo=timezone.utc),
+        price_usd=50000.12,
+    )
+
+    assert record.to_dict() == {
+        "timestamp": "2026-04-22T10:00:00+00:00",
+        "scheduled_at": "2026-04-22T10:00:00+00:00",
+        "collected_at": "2026-04-22T10:00:01+00:00",
+        "price_usd": 50000.12,
+    }
+
+
+@pytest.mark.unit
+def test_record_restores_from_dict() -> None:
+    record = BTCPriceRecord.from_dict(
+        {
+            "scheduled_at": "2026-04-22T10:00:00+00:00",
+            "collected_at": "2026-04-22T10:00:01+00:00",
+            "price_usd": 50000.12,
+        }
+    )
+
+    assert record.scheduled_at == datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+    assert record.collected_at == datetime(2026, 4, 22, 10, 0, 1, tzinfo=timezone.utc)
+    assert record.price_usd == 50000.12
+
+
+@pytest.mark.unit
+def test_record_rejects_missing_timezone() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="timezone"):
+        BTCPriceRecord(timestamp=datetime(2026, 4, 22, 10, 0, 0), price_usd=50000.0)
+
+
+@pytest.mark.unit
+def test_record_rejects_non_numeric_price() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="numeric"):
+        BTCPriceRecord(
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+            price_usd="50000.0",  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.unit
+def test_record_rejects_nan_or_infinite_price() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="positive finite"):
+        BTCPriceRecord(
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+            price_usd=float("inf"),
+        )
+
+
+@pytest.mark.unit
+def test_record_rejects_zero_or_negative_price() -> None:
+    with pytest.raises(BTCPriceRecordValidationError, match="positive finite"):
+        BTCPriceRecord(
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+            price_usd=-1,
+        )
+
+
+@pytest.mark.unit
+def test_record_builds_from_coinbase_payload() -> None:
+    timestamp = datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc)
+
+    record = BTCPriceRecord.from_api_payload(
+        {"data": {"amount": "50000.12", "base": "BTC", "currency": "USD"}},
+        timestamp=timestamp,
+    )
+
+    assert record.timestamp == timestamp
+    assert record.price_usd == 50000.12
+
+
+@pytest.mark.unit
+def test_record_rejects_invalid_coinbase_payload() -> None:
+    with pytest.raises(BTCPriceRecordValidationError):
+        BTCPriceRecord.from_api_payload(
+            {"data": {"amount": "not-a-number"}},
+            timestamp=datetime(2026, 4, 22, 10, 0, 0, tzinfo=timezone.utc),
+        )

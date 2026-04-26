@@ -131,3 +131,70 @@ def test_file_rejects_non_records(temp_dir) -> None:
 
     with pytest.raises(TypeError, match="BTCPriceRecord"):
         handler.save_records([{"timestamp": "2026-04-19T10:00:00+00:00", "price_usd": 50000.0}])  # type: ignore[list-item]
+
+
+@pytest.mark.unit
+def test_file_handler_save_and_load_round_trip(temp_dir) -> None:
+    file_path = temp_dir / "round_trip.json"
+    handler = FileHandler(output_file=file_path)
+    records = [
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 1, tzinfo=timezone.utc), price_usd=51000.0),
+    ]
+
+    handler.save_records(records)
+
+    assert handler.load_records() == records
+
+
+@pytest.mark.unit
+def test_file_handler_appends_records_without_overwriting(temp_dir) -> None:
+    file_path = temp_dir / "append.json"
+    handler = FileHandler(output_file=file_path)
+    first = BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0)
+    second = BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 1, tzinfo=timezone.utc), price_usd=51000.0)
+
+    handler.append_record(first)
+    handler.append_record(second)
+
+    assert handler.load_records() == [first, second]
+
+
+@pytest.mark.unit
+def test_file_handler_returns_empty_list_for_missing_file(temp_dir) -> None:
+    handler = FileHandler(output_file=temp_dir / "missing.json")
+
+    assert handler.load_records() == []
+
+
+@pytest.mark.unit
+def test_file_handler_raises_for_invalid_json(temp_dir) -> None:
+    file_path = temp_dir / "invalid.json"
+    file_path.write_text("{bad-json", encoding="utf-8")
+    handler = FileHandler(output_file=file_path)
+
+    with pytest.raises(FileHandlerError):
+        handler.load_records()
+
+
+@pytest.mark.unit
+def test_file_handler_get_max_price_returns_highest_value(temp_dir) -> None:
+    handler = FileHandler(output_file=temp_dir / "max_price.json")
+    handler.save_records([
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 1, tzinfo=timezone.utc), price_usd=54000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 2, tzinfo=timezone.utc), price_usd=53000.0),
+    ])
+
+    assert handler.get_max_price() == 54000.0
+
+
+@pytest.mark.unit
+def test_file_handler_get_max_record_returns_record_with_highest_price(temp_dir) -> None:
+    handler = FileHandler(output_file=temp_dir / "max_record.json")
+    first = BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0)
+    second = BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 1, tzinfo=timezone.utc), price_usd=54000.0)
+    third = BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 2, tzinfo=timezone.utc), price_usd=53000.0)
+    handler.save_records([first, second, third])
+
+    assert handler.get_max_record() == second
