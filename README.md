@@ -62,15 +62,22 @@ claroty-bitcoin-automation/
 |   |-- email_sender.py
 |   |-- file_handler.py
 |   |-- graph_generator.py
-|   `-- logger.py
-|-- logs/
-|   `-- app.log
-|-- test_runs/
+|   |-- logger.py
+|   |-- run_artifacts.py
+|   `-- run_summary.py
 |-- main.py
 |-- pytest.ini
 |-- requirements.txt
 `-- README.md
 ```
+
+Generated at runtime but not part of the clean source tree:
+
+- `logs/`
+- `report.html`
+- `report_artifacts/`
+- `test_runs/`
+- caches such as `__pycache__/`, `.pytest_cache/`, and virtual-environment folders
 
 ## Architecture
 
@@ -117,7 +124,7 @@ Notes:
 - `python main.py --duration 1 --duration-unit hours --interval 1 --interval-unit minutes` runs the exact one-hour live workflow described in the assignment.
 - Keep `.env` private. It is already ignored by git.
 
-As of April 22, 2026, `python -m pytest` also sends a post-run results email when SMTP settings are configured, unless you explicitly disable it with:
+`python -m pytest` can also send a post-run results email when SMTP settings are configured, unless you explicitly disable it with:
 
 ```powershell
 python -m pytest --disable-results-email
@@ -219,15 +226,16 @@ If the email is not delivered:
 - `test_runs/YYYY-MM-DD_HH-MM-SS/btc_graph.png`: Graph generated from the current run output
 - `test_runs/YYYY-MM-DD_HH-MM-SS/btc_graph.meta.json`: Metadata describing min/max/latest values and sample count
 - `test_runs/YYYY-MM-DD_HH-MM-SS/btc_prices_..._run_summary.json`: Structured success/failure summary for the run
-- `logs/app.log`: Runtime logs
-- `logs/pytest.log`: Detailed pytest log file
-- `report.html`: Self-contained pytest HTML report
+- `logs/app.log`: Runtime logs for application runs
+- `logs/pytest.log`: Default pytest log file for direct `python -m pytest` runs
+- `report.html`: Default pytest HTML report path for direct `python -m pytest` runs
 
 Each JSON entry looks like this:
 
 ```json
 {
-  "timestamp": "2026-04-22T09:36:46+03:00",
+  "scheduled_at": "2026-04-22T09:36:46+03:00",
+  "collected_at": "2026-04-22T09:36:47+03:00",
   "price_usd": 50000.12
 }
 ```
@@ -331,6 +339,12 @@ This runs the collected suite, including non-manual live tests. Tests marked `st
 
 When SMTP settings are configured, pytest can send a post-run results email to `EMAIL_RECEIVER`. Add `--disable-results-email` to prevent that.
 
+For deterministic local development and for final submission verification, prefer:
+
+```bash
+python -m pytest -m "not live and not stress and not manual" --disable-results-email
+```
+
 ### Run only unit tests
 
 ```bash
@@ -387,7 +401,7 @@ These tests simulate API failures, invalid JSON, retry conditions, and other edg
 
 ### Run the configurable live assignment workflow test
 
-This is the customer-facing live API scenario that:
+This is a configurable live API scenario that:
 
 - calls `https://api.coinbase.com/v2/prices/BTC-USD/spot`
 - extracts the current Bitcoin price in USD
@@ -507,7 +521,7 @@ Note:
 
 ## HTML Test Report
 
-Running `python -m pytest` automatically generates `report.html` because `pytest.ini` enables:
+Running direct `python -m pytest` automatically generates `report.html` because `pytest.ini` enables:
 
 ```text
 --html=report.html --self-contained-html
@@ -535,9 +549,35 @@ Each bug-report artifact includes:
 
 Open the report locally in a browser after the test run:
 
-- Windows: double-click `report.html`
-- macOS: open `report.html` in Finder or run `open report.html`
+- Windows: double-click `report.html` for direct pytest runs, or open `test_runs/YYYY-MM-DD_HH-MM-SS/report.html` when using `python scripts/run_tests.py`
+- macOS: open `report.html` in Finder or run `open report.html`, or open the timestamped report under `test_runs/YYYY-MM-DD_HH-MM-SS/`
 - Mobile: open the file inside your terminal app or sync it to cloud storage and view it in a browser
+
+## Final Zip Submission
+
+Include the source tree and project files:
+
+- `api/`
+- `bl/`
+- `models/`
+- `utils/`
+- `tests/`
+- `scripts/`
+- `main.py`
+- `README.md`
+- `requirements.txt`
+- `pytest.ini`
+- `.env.example` if present
+- `.gitignore` if present
+
+Exclude local/generated artifacts:
+
+- virtual environments such as `.venv/`
+- caches such as `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`
+- generated logs
+- old `report.html`
+- old `test_runs/`
+- coverage output such as `.coverage` and `htmlcov/`
 
 ## Coverage-Oriented Commands
 
