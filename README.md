@@ -6,9 +6,9 @@ This project collects Bitcoin spot-price data from Coinbase, converts each sampl
 
 ## Author
 
-- Name: `<Alfredo Kofman>`
-- LinkedIn: `<https://www.linkedin.com/in/alfredokofman/>`
-- GitHub: `<https://github.com/AlfredoCSharp>`
+- Name: `Alfredo Kofman`
+- LinkedIn: `https://www.linkedin.com/in/alfredokofman/`
+- GitHub: `https://github.com/AlfredoCSharp`
 
 The codebase follows a layered structure and a practical QA-focused test strategy:
 
