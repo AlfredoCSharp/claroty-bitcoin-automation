@@ -102,6 +102,19 @@ Generated at runtime but not part of the clean source tree:
 - `utils/email_sender.py`: Sends the final report email with the graph attached.
 - `main.py`: Orchestrates the full workflow from the command line.
 
+## Graph Design Considerations
+
+The graph uses normalized sampling intervals to ensure consistent spacing on the time axis.
+
+Instead of plotting based on actual request completion time (which can vary due to network latency or retries), the system:
+
+- uses scheduled sampling timestamps for the x-axis
+- preserves actual collection timestamps for diagnostics
+- avoids visual distortion caused by delayed or failed requests
+
+This approach ensures the graph remains visually consistent while preserving accurate runtime behavior.
+
+
 ## Prerequisites
 
 - Python 3.11+ recommended
