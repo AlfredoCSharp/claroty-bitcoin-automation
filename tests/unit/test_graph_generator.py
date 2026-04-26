@@ -307,3 +307,92 @@ def test_graph_bad_persisted_data(temp_dir) -> None:
 
     with pytest.raises(FileHandlerError):
         generator.generate_graph()
+
+
+@pytest.mark.testcase(
+    title="Graph metadata min, max, and latest values match the source data",
+    action="Generate a graph from a known dataset and inspect the written metadata JSON.",
+    expected_result="The metadata should report min, max, and latest records using the exact source timestamps and prices selected by the current graph implementation.",
+)
+def test_graph_metadata_min_max_latest_match_source_data(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50100.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 1, tzinfo=timezone.utc), price_usd=49950.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 2, tzinfo=timezone.utc), price_usd=50300.0),
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+    )
+
+    generator.generate_graph()
+
+    metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
+    assert metadata["sample_count"] == 3
+    assert metadata["min_price_record"]["scheduled_at"] == "2026-04-19T10:01:00+00:00"
+    assert metadata["min_price_record"]["price_usd"] == 49950.0
+    assert metadata["max_price_record"]["scheduled_at"] == "2026-04-19T10:02:00+00:00"
+    assert metadata["max_price_record"]["price_usd"] == 50300.0
+    assert metadata["latest_price_record"]["scheduled_at"] == "2026-04-19T10:02:00+00:00"
+    assert metadata["latest_price_record"]["price_usd"] == 50300.0
+
+
+@pytest.mark.testcase(
+    title="Graph uses equal sample positions instead of real-time distance on the x-axis",
+    action="Generate a graph from records separated by uneven real-world time gaps and inspect the metadata JSON.",
+    expected_result="The metadata should explicitly report equal sample-position plotting so the graph does not visually space points by elapsed real time.",
+)
+def test_graph_uses_equal_sample_positions_not_real_time_distance(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 0, tzinfo=timezone.utc), price_usd=50000.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 10, 15, tzinfo=timezone.utc), price_usd=50150.0),
+        BTCPriceRecord(timestamp=datetime(2026, 4, 19, 11, 0, tzinfo=timezone.utc), price_usd=50300.0),
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+    )
+
+    generator.generate_graph()
+
+    metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
+    assert metadata["x_axis_mode"] == "equal_sample_positions"
+    assert metadata["timestamp_display_mode"] == "labels_only"
+    assert metadata["sample_count"] == 3
+
+
+@pytest.mark.testcase(
+    title="Graph generator creates an exam-like one-hour graph",
+    action="Generate a graph from sixty one-minute BTC samples representing a one-hour collection window.",
+    expected_result="The graph generator should create the PNG and metadata successfully for a realistic one-hour assignment-style dataset.",
+)
+def test_graph_creates_exam_like_one_hour_graph(temp_dir) -> None:
+    graph_path = temp_dir / "bitcoin_graph.png"
+    records = [
+        BTCPriceRecord(
+            timestamp=datetime(2026, 4, 19, 10, minute, tzinfo=timezone.utc),
+            price_usd=50000.0 + (minute * 12.5),
+        )
+        for minute in range(60)
+    ]
+    generator = GraphGenerator(
+        input_file=temp_dir / "unused.json",
+        output_file=graph_path,
+        file_handler=DummyFileHandler(records),
+        rolling_average_window=5,
+    )
+
+    result = generator.generate_graph()
+
+    metadata = json.loads(generator.metadata_output_path.read_text(encoding="utf-8"))
+    assert result == str(graph_path)
+    assert graph_path.exists()
+    assert graph_path.stat().st_size > 0
+    assert generator.metadata_output_path.exists()
+    assert metadata["sample_count"] == 60
+    assert metadata["rolling_average_window"] == 5
+    assert metadata["latest_price_record"]["scheduled_at"] == "2026-04-19T10:59:00+00:00"
