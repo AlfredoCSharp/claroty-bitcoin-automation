@@ -1,14 +1,21 @@
 # Claroty Bitcoin Automation
 
+## Author
+
+- Name: `Alfredo Kofman`
+- LinkedIn: `https://www.linkedin.com/in/alfredokofman/`
+- GitHub: `https://github.com/AlfredoCSharp/claroty-bitcoin-automation`
+
 ## Overview
 
 This project collects Bitcoin spot-price data from Coinbase, converts each sample into a validated domain object, stores per-run JSON output, generates a graph, and emails a report.
 
 ## Quick Start
-
+ 
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+python -m pytest -m "not live and not stress and not manual"
 
 # Run tests (recommended)
 python -m pytest -m "not live and not stress and not manual" --disable-results-email
@@ -17,11 +24,6 @@ python -m pytest -m "not live and not stress and not manual" --disable-results-e
 python main.py --duration 1 --interval 5
 
 
-## Author
-
-- Name: `Alfredo Kofman`
-- LinkedIn: `https://www.linkedin.com/in/alfredokofman/`
-- GitHub: `https://github.com/AlfredoCSharp/claroty-bitcoin-automation`
 
 The codebase follows a layered structure and a practical QA-focused test strategy:
 
