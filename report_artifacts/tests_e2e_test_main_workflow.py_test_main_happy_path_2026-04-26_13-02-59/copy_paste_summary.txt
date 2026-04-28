@@ -1,0 +1,6 @@
+Test: tests/e2e/test_main_workflow.py::test_main_happy_path
+Test Type: e2e
+Outcome: passed
+Actions: Run main.main() for a one-minute collection window using the live API, real local files, a real graph generator, and a fake SMTP transport.
+Expected Result: The workflow should exit successfully, create the JSON file, create the graph file, write the run summary, and send at least one email message.
+Actual Result: PASS: Verified expected result. The workflow should exit successfully, create the JSON file, create the graph file, write the run summary, and send at least one email message.

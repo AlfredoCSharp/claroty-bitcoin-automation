@@ -1,0 +1,6 @@
+Test: tests/integration/test_file_handler_graph_integration.py::test_file_graph_integration
+Test Type: integration
+Outcome: passed
+Actions: Persist unsorted BTC domain records to a real JSON file and then generate a graph from that same file using the real graph generator.
+Expected Result: The integration should create a non-empty graph PNG, create graph metadata, and return the configured output path.
+Actual Result: PASS: Verified expected result. The integration should create a non-empty graph PNG, create graph metadata, and return the configured output path.

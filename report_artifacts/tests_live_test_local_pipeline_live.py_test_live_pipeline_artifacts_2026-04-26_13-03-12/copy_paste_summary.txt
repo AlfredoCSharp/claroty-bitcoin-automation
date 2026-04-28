@@ -1,0 +1,6 @@
+Test: tests/live/test_local_pipeline_live.py::test_live_pipeline_artifacts
+Test Type: live
+Outcome: passed
+Actions: Collect one live BTC record, save it through the real FileHandler, and generate a graph through the real GraphGenerator without sending email.
+Expected Result: The integration should create the JSON file, create the graph PNG, return the graph path, and allow the maximum stored price to be queried successfully.
+Actual Result: PASS: Verified expected result. The integration should create the JSON file, create the graph PNG, return the graph path, and allow the maximum stored price to be queried successfully.

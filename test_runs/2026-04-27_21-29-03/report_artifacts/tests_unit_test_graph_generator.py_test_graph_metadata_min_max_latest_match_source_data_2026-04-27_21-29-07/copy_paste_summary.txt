@@ -1,0 +1,6 @@
+Test: tests/unit/test_graph_generator.py::test_graph_metadata_min_max_latest_match_source_data
+Test Type: unit
+Outcome: passed
+Actions: Generate a graph from a known dataset and inspect the written metadata JSON.
+Expected Result: The metadata should report min, max, and latest records using the exact source timestamps and prices selected by the current graph implementation.
+Actual Result: PASS: Verified expected result. The metadata should report min, max, and latest records using the exact source timestamps and prices selected by the current graph implementation.

@@ -1,0 +1,6 @@
+INFO     btc_app.BTCClient:bitcoin_client.py:78 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/3, timeout=10s)
+INFO     btc_app.BTCClient:bitcoin_client.py:78 Requesting BTC spot price payload from https://api.coinbase.com/v2/prices/BTC-USD/spot (attempt 1/3, timeout=10s)
+ERROR    btc_app.BTCClient:bitcoin_client.py:149 BTC API attempt 1 failed after 0.000 seconds with status 404: Failed to call BTC API: not found
+ERROR    btc_app.BTCClient:bitcoin_client.py:149 BTC API attempt 1 failed after 0.000 seconds with status 404: Failed to call BTC API: not found
+ERROR    btc_app.BTCClient:bitcoin_client.py:166 Encountered a non-retryable BTC API error, aborting retries
+ERROR    btc_app.BTCClient:bitcoin_client.py:166 Encountered a non-retryable BTC API error, aborting retries

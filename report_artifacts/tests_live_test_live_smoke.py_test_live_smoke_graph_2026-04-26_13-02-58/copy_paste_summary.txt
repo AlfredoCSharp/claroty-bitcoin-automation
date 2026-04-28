@@ -1,0 +1,6 @@
+Test: tests/live/test_live_smoke.py::test_live_smoke_graph
+Test Type: integration
+Outcome: passed
+Actions: Run local integration scenario for `tests/live/test_live_smoke.py::test_live_smoke_graph` using real Coinbase API data plus real local component collaboration.
+Expected Result: The test should successfully use live Coinbase BTC data and still satisfy the local assertions and artifact checks.
+Actual Result: PASS: Verified expected result. The test should successfully use live Coinbase BTC data and still satisfy the local assertions and artifact checks.

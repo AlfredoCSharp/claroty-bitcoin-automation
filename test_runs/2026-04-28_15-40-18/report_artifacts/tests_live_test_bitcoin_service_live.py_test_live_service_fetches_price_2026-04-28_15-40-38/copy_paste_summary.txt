@@ -1,0 +1,6 @@
+Test: tests/live/test_bitcoin_service_live.py::test_live_service_fetches_price
+Test Type: live
+Outcome: passed
+Actions: Run BTCService.fetch_current_price() against the live API client.
+Expected Result: The service should return a positive float representing the current BTC spot price in USD.
+Actual Result: PASS: Verified expected result. The service should return a positive float representing the current BTC spot price in USD.

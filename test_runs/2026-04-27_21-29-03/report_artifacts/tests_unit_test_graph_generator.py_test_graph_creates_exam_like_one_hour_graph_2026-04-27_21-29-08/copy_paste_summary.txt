@@ -1,0 +1,6 @@
+Test: tests/unit/test_graph_generator.py::test_graph_creates_exam_like_one_hour_graph
+Test Type: unit
+Outcome: passed
+Actions: Generate a graph from sixty one-minute BTC samples representing a one-hour collection window.
+Expected Result: The graph generator should create the PNG and metadata successfully for a realistic one-hour assignment-style dataset.
+Actual Result: PASS: Verified expected result. The graph generator should create the PNG and metadata successfully for a realistic one-hour assignment-style dataset.

@@ -1,0 +1,6 @@
+Test: tests/integration/test_assignment_requirement_workflow.py::test_assignment_requirement_workflow
+Test Type: integration
+Outcome: passed
+Actions: Run the collection loop with a real BTC client using a fake HTTP GET session, persist each minute-sample to JSON for one hour, and then generate the graph from the saved dataset.
+Expected Result: The workflow should perform HTTP GET requests to the BTC endpoint, save 60 BTC/USD records to JSON at one-minute intervals, and generate a non-empty BPI graph artifact at the end.
+Actual Result: PASS: Verified expected result. The workflow should perform HTTP GET requests to the BTC endpoint, save 60 BTC/USD records to JSON at one-minute intervals, and generate a non-empty BPI graph artifact at the end.

@@ -1,0 +1,2 @@
+INFO     btc_app.FileHandler:file_handler.py:37 Output file does not exist yet: tests\_tmp\91011ca5-4826-4617-ad17-4e2a2f520c67\missing.json
+INFO     btc_app.FileHandler:file_handler.py:37 Output file does not exist yet: tests\_tmp\91011ca5-4826-4617-ad17-4e2a2f520c67\missing.json

@@ -1,0 +1,6 @@
+Test: tests/e2e/test_main_workflow.py::test_main_graph_failure_summary
+Test Type: e2e
+Outcome: passed
+Actions: Run main.main() with successful collection data but replace the graph generator with a failing implementation.
+Expected Result: The workflow should raise the graph-generation error and still persist the run summary artifact.
+Actual Result: PASS: Verified expected result. The workflow should raise the graph-generation error and still persist the run summary artifact.

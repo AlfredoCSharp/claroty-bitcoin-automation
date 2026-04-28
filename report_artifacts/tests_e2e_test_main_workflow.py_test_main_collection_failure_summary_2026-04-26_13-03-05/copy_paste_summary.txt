@@ -1,0 +1,6 @@
+Test: tests/e2e/test_main_workflow.py::test_main_collection_failure_summary
+Test Type: e2e
+Outcome: passed
+Actions: Run main.main() while the API request layer raises a network exception during collection.
+Expected Result: The workflow should raise BTCServiceError and still write the run summary artifact for troubleshooting.
+Actual Result: PASS: Verified expected result. The workflow should raise BTCServiceError and still write the run summary artifact for troubleshooting.

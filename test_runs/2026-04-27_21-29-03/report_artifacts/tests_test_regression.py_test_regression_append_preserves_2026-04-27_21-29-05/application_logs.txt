@@ -1,0 +1,8 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 1 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 1 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 1 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 1 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 2 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 2 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 2 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 2 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_test_regression.py_test_regression_append_preserves\btc_prices.json

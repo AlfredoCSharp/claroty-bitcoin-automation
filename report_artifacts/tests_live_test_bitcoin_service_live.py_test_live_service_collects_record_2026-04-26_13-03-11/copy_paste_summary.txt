@@ -1,0 +1,6 @@
+Test: tests/live/test_bitcoin_service_live.py::test_live_service_collects_record
+Test Type: live
+Outcome: passed
+Actions: Run BTCService.collect_single_record() with the real API client and a fixed clock so the returned record can be validated deterministically.
+Expected Result: The service should return a BTCPriceRecord with the fixed timestamp and a positive live BTC price.
+Actual Result: PASS: Verified expected result. The service should return a BTCPriceRecord with the fixed timestamp and a positive live BTC price. Attached response data or generated artifacts are available for review.

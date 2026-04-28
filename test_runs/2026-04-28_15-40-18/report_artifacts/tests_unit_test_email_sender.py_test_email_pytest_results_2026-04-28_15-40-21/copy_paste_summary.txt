@@ -1,0 +1,6 @@
+Test: tests/unit/test_email_sender.py::test_email_pytest_results
+Test Type: unit
+Outcome: passed
+Actions: Send a pytest-results email through the SMTP mock with JSON and HTML result artifacts attached.
+Expected Result: The sender should attach all supplied artifacts, include the pytest summary HTML body, and send one message successfully.
+Actual Result: PASS: Verified expected result. The sender should attach all supplied artifacts, include the pytest summary HTML body, and send one message successfully.

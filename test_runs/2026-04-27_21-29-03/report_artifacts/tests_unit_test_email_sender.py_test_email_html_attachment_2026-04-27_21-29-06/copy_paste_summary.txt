@@ -1,0 +1,6 @@
+Test: tests/unit/test_email_sender.py::test_email_html_attachment
+Test Type: unit
+Outcome: passed
+Actions: Send a report email through the SMTP mock using a generated PNG attachment and inspect the outbound message.
+Expected Result: The sender should start TLS, authenticate, send one message, attach the graph, and include the HTML checklist content in the email body.
+Actual Result: PASS: Verified expected result. The sender should start TLS, authenticate, send one message, attach the graph, and include the HTML checklist content in the email body.

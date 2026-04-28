@@ -1,0 +1,6 @@
+Test: tests/unit/test_btc_price_record.py::test_record_rejects_bad_amount
+Test Type: unit
+Outcome: passed
+Actions: Call BTCPriceRecord.from_api_payload() with an amount value that cannot be converted to a float.
+Expected Result: The model should raise BTCPriceRecordValidationError describing the invalid BTC price amount.
+Actual Result: PASS: Verified expected result. The model should raise BTCPriceRecordValidationError describing the invalid BTC price amount.

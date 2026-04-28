@@ -1,0 +1,8 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 0 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 0 BTC records to test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:53 Starting graph generation from test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:53 Starting graph generation from test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 0 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 0 BTC records from test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:63 No records found in JSON file: test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:63 No records found in JSON file: test_runs\2026-04-27_21-29-03\generated\tests_unit_test_graph_generator.py_test_graph_no_records\bitcoin_prices.json

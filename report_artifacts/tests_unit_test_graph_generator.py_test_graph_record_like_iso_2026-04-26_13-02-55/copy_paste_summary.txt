@@ -1,0 +1,6 @@
+Test: tests/unit/test_graph_generator.py::test_graph_record_like_iso
+Test Type: unit
+Outcome: passed
+Actions: Provide record-like objects whose timestamps are ISO strings and generate the graph.
+Expected Result: The graph generator should parse the timestamps successfully and produce the graph output file.
+Actual Result: PASS: Verified expected result. The graph generator should parse the timestamps successfully and produce the graph output file.

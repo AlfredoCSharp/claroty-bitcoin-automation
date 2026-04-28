@@ -1,0 +1,8 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 0 BTC records to tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 0 BTC records to tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:53 Starting graph generation from tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+INFO     btc_app.GraphGenerator:graph_generator.py:53 Starting graph generation from tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 0 BTC records from tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 0 BTC records from tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:63 No records found in JSON file: tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json
+ERROR    btc_app.GraphGenerator:graph_generator.py:63 No records found in JSON file: tests\_tmp\82452809-a4ce-48b3-893c-037f6a50d456\bitcoin_prices.json

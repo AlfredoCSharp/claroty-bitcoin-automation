@@ -1,0 +1,6 @@
+Test: tests/unit/test_api_client.py::test_client_rejects_bad_payload_type
+Test Type: unit
+Outcome: passed
+Actions: Mock a successful HTTP response that returns a list instead of the expected dictionary payload.
+Expected Result: The client should raise BTCClientError and log that the payload type is unexpected.
+Actual Result: PASS: Verified expected result. The client should raise BTCClientError and log that the payload type is unexpected.

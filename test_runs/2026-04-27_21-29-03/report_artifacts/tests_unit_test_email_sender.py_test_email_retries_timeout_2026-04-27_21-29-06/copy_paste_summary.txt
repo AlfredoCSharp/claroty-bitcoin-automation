@@ -1,0 +1,6 @@
+Test: tests/unit/test_email_sender.py::test_email_retries_timeout
+Test Type: unit
+Outcome: passed
+Actions: Force the first SMTP attempt to fail with a timeout-like disconnect and let the second attempt succeed.
+Expected Result: The sender should retry once, then deliver the message successfully without raising an error.
+Actual Result: PASS: Verified expected result. The sender should retry once, then deliver the message successfully without raising an error.

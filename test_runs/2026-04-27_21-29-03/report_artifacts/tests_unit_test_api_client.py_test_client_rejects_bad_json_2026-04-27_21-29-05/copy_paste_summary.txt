@@ -1,0 +1,6 @@
+Test: tests/unit/test_api_client.py::test_client_rejects_bad_json
+Test Type: unit
+Outcome: passed
+Actions: Mock a successful HTTP response whose JSON parser raises a ValueError and execute BTCClient.get_spot_price_payload().
+Expected Result: The client should wrap the parsing failure in BTCClientError and log that the API returned invalid JSON.
+Actual Result: PASS: Verified expected result. The client should wrap the parsing failure in BTCClientError and log that the API returned invalid JSON.

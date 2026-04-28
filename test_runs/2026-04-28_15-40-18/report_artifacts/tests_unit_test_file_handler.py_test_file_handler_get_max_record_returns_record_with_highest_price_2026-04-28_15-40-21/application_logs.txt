@@ -1,0 +1,6 @@
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 3 BTC records to test_runs\2026-04-28_15-40-18\generated\tests_unit_test_file_handler.py_test_file_handler_get_max_record_returns_record_with_highest_price\max_record.json
+INFO     btc_app.FileHandler:file_handler.py:76 Saved 3 BTC records to test_runs\2026-04-28_15-40-18\generated\tests_unit_test_file_handler.py_test_file_handler_get_max_record_returns_record_with_highest_price\max_record.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 3 BTC records from test_runs\2026-04-28_15-40-18\generated\tests_unit_test_file_handler.py_test_file_handler_get_max_record_returns_record_with_highest_price\max_record.json
+INFO     btc_app.FileHandler:file_handler.py:60 Loaded 3 BTC records from test_runs\2026-04-28_15-40-18\generated\tests_unit_test_file_handler.py_test_file_handler_get_max_record_returns_record_with_highest_price\max_record.json
+INFO     btc_app.FileHandler:file_handler.py:103 Calculated max BTC price 54000.00 from 3 records
+INFO     btc_app.FileHandler:file_handler.py:103 Calculated max BTC price 54000.00 from 3 records

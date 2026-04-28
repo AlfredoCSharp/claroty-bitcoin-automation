@@ -1,0 +1,1 @@
+No application logs were emitted during this test.

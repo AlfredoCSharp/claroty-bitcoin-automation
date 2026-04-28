@@ -1,0 +1,2 @@
+ERROR    btc_app.FileHandler:file_handler.py:44 Output file contains invalid JSON: test_runs\2026-04-27_21-29-03\generated\tests_test_file_handler_unit.py_test_file_invalid_json\btc_prices.json
+ERROR    btc_app.FileHandler:file_handler.py:44 Output file contains invalid JSON: test_runs\2026-04-27_21-29-03\generated\tests_test_file_handler_unit.py_test_file_invalid_json\btc_prices.json

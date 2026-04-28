@@ -1,0 +1,4 @@
+INFO     btc_app.BTCService:bitcoin_service.py:70 Saving BTC record to <Mock name='mock.output_path' id='3117506918256'>
+INFO     btc_app.BTCService:bitcoin_service.py:70 Saving BTC record to <Mock name='mock.output_path' id='3117506918256'>
+INFO     btc_app.BTCService:bitcoin_service.py:83 Persisted BTC record to <Mock name='mock.output_path' id='3117506918256'>
+INFO     btc_app.BTCService:bitcoin_service.py:83 Persisted BTC record to <Mock name='mock.output_path' id='3117506918256'>

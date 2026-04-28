@@ -1,0 +1,6 @@
+Test: tests/live/test_service_file_handler_live.py::test_live_service_persists_records
+Test Type: live
+Outcome: passed
+Actions: Collect two live BTC records at different timestamps and save them through the real FileHandler implementation.
+Expected Result: The persisted JSON should load back as two BTCPriceRecord objects with positive prices.
+Actual Result: PASS: Verified expected result. The persisted JSON should load back as two BTCPriceRecord objects with positive prices.
