@@ -1,17 +1,19 @@
-# Claroty Bitcoin Automation
+# Claroty Bitcoin Automation app and Testing suite #
 
-## Author
+## Author ##
 
 - Name: `Alfredo Kofman`
 - LinkedIn: `https://www.linkedin.com/in/alfredokofman/`
 - GitHub: `https://github.com/AlfredoCSharp/claroty-bitcoin-automation`
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------
-## Overview
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+## Overview ##
 A production-quality QA Automation project demonstrating modern software testing principles including API automation, layered architecture, domain-driven design, automated reporting, CI/CD readiness, and comprehensive testing.
 
 This project collects Bitcoin spot-price data from Coinbase, converts each sample into a validated domain object, stores per-run JSON output, generates a graph, and emails a report.
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------
-## Highlights
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+## Highlights ##
 
 ✔ REST API Automation
 
@@ -31,9 +33,27 @@ This project collects Bitcoin spot-price data from Coinbase, converts each sampl
 
 ✔ Error Handling
 
------------------------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+## Design Decisions ##
 
-## Quick Start
+• Domain model instead of dictionaries
+
+• Separation of API and business logic
+
+• Dependency injection where possible
+
+• Unit tests isolated from external services
+
+• Live tests separated with pytest markers
+
+• Configuration outside business logic
+
+• Structured logging
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+## Quick Start ##
  
 python -m venv .venv
 .venv\Scripts\activate
@@ -696,3 +716,8 @@ python scripts/run_tests.py --coverage
 python -m pytest -m mock_data --disable-results-email
 python scripts/run_tests.py --mock-data-only
 ```
+
+============================================================================================================================================
+
+
+
