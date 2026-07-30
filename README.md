@@ -5,10 +5,33 @@
 - Name: `Alfredo Kofman`
 - LinkedIn: `https://www.linkedin.com/in/alfredokofman/`
 - GitHub: `https://github.com/AlfredoCSharp/claroty-bitcoin-automation`
-
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 ## Overview
+A production-quality QA Automation project demonstrating modern software testing principles including API automation, layered architecture, domain-driven design, automated reporting, CI/CD readiness, and comprehensive testing.
 
 This project collects Bitcoin spot-price data from Coinbase, converts each sample into a validated domain object, stores per-run JSON output, generates a graph, and emails a report.
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+## Highlights
+
+✔ REST API Automation
+
+✔ Clean Architecture
+
+✔ Domain Model
+
+✔ 100+ Tests
+
+✔ Unit / Integration / E2E
+
+✔ Email Reporting
+
+✔ Graph Generation
+
+✔ Logging
+
+✔ Error Handling
+
+-----------------------------------------------------------------------------------------------------------------------------
 
 ## Quick Start
  
